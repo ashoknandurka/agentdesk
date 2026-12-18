@@ -1,0 +1,23 @@
+# Local MongoDB with Atlas Search + Vector Search ($vectorSearch) support.
+# A plain `mongo` image does NOT support vector search; this one does.
+# Port 27018 on your machine, so it never clashes with another project's MongoDB on 27017.
+name: agentdesk
+
+services:
+  mongodb:
+    image: mongodb/mongodb-atlas-local:8.0
+    container_name: agentdesk-mongo
+    ports:
+      - '27018:27017'
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'db.runCommand({ ping: 1 })']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mongo-data:
+  mongo-config:

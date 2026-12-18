@@ -1,0 +1,46 @@
+import cors from 'cors';
+import express from 'express';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import { env } from './config/env.js';
+import { logger } from './config/logger.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { notFound } from './middleware/notFound.js';
+import { healthRouter } from './modules/health/health.routes.js';
+
+/**
+ * Builds the Express app WITHOUT starting it.
+ * Keeping "build" (app.ts) separate from "start" (server.ts) lets tests import the app
+ * and send requests to it without opening a real port or connecting for real.
+ */
+export function createApp() {
+  const app = express();
+
+  // --- Global middleware (order matters: top to bottom for every request) ---
+  app.use(helmet()); // secure HTTP headers
+  app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true })); // only our frontend may call us
+  app.use(express.json({ limit: '100kb' })); // parse JSON bodies, reject huge ones
+  // One short log line per request (and req.log inside handlers).
+  app.use(
+    pinoHttp({
+      logger,
+      serializers: {
+        req: (req: { id: unknown; method: string; url: string }) => ({
+          id: req.id,
+          method: req.method,
+          url: req.url,
+        }),
+        res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
+      },
+    }),
+  );
+
+  // --- Routes ---
+  app.use('/api/health', healthRouter);
+
+  // --- Fallbacks (must be last) ---
+  app.use(notFound);
+  app.use(errorHandler);
+
+  return app;
+}
