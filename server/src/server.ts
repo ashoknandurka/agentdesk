@@ -1,3 +1,4 @@
+import { ensureVectorSearchIndex } from './ai/rag/vectorIndex.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
@@ -6,6 +7,12 @@ import { createApp } from './app.js';
 /** Entry point: connect to MongoDB, then start listening. */
 async function main() {
   await connectDB();
+
+  // The knowledge base needs its vector index. If this fails, chat still works,
+  // but FAQ answers can't search documents until it is fixed.
+  await ensureVectorSearchIndex().catch((error: unknown) =>
+    logger.error({ err: error }, 'Vector search index is not available'),
+  );
 
   const server = createApp().listen(env.PORT, () => {
     logger.info(`API listening on http://localhost:${env.PORT}`);

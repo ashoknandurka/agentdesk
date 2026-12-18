@@ -1,6 +1,17 @@
 import { MessagesValue, ReducedValue, StateSchema } from '@langchain/langgraph';
 import { z } from 'zod';
 import { addUsage, llmUsageSchema, NO_USAGE } from '../llm/usage.js';
+
+/** One retrieved knowledge-base chunk (see ai/rag/retriever.ts). */
+export const retrievedChunkSchema = z.object({
+  text: z.string(),
+  documentId: z.string(),
+  title: z.string(),
+  fileName: z.string(),
+  page: z.number().optional(),
+  score: z.number(),
+});
+export type RetrievedChunk = z.infer<typeof retrievedChunkSchema>;
 import { INTENTS } from './intents.js';
 
 /**
@@ -20,6 +31,13 @@ export const SupportState = new StateSchema({
   intent: z.enum(INTENTS).nullable().default(null),
   /** The order the customer is talking about, if any (validated format, e.g. ORD1001). */
   orderId: z.string().nullable().default(null),
+  /** A standalone search query for the knowledge base, written by the classifier. */
+  searchQuery: z.string().nullable().default(null),
+
+  /** Set by retrieveDocs: relevant chunks (score above RAG_MIN_SCORE), best first. */
+  retrievedChunks: z.array(retrievedChunkSchema).default(() => []),
+  /** True if the knowledge base could not be searched (e.g. embedding API down). */
+  retrievalFailed: z.boolean().default(false),
 
   /** Which model wrote the reply ('none' when a node answered without the LLM). */
   replyModel: z.string().default('none'),

@@ -16,6 +16,21 @@ export function MessageBubble({ message }: { message: UiMessage }) {
       >
         {/* whitespace-pre-wrap keeps the customer's line breaks */}
         <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{message.content}</p>
+        {/* Citations: which policy pages the answer was based on */}
+        {message.sources && message.sources.length > 0 && (
+          <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Sources">
+            {message.sources.map((source) => (
+              <li
+                key={`${source.documentId}-${source.page ?? 0}`}
+                title={source.fileName}
+                className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600"
+              >
+                📄 {source.title}
+                {source.page ? ` · p. ${source.page}` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
         <p className={`mt-1 text-[11px] ${isUser ? 'text-indigo-200' : 'text-slate-400'}`}>
           {message.pending ? 'Sending…' : formatTime(message.createdAt)}
           {/* Debug aid: which branch of the agent answered. Stripped from production builds. */}

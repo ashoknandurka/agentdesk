@@ -2,6 +2,7 @@ import { END, START, StateGraph } from '@langchain/langgraph';
 import { ROUTES, routeByIntent } from './edges.js';
 import { classifyIntent } from './nodes/classifyIntent.js';
 import { escalation, faqAnswer, generalReply, orderSupport } from './nodes/replyNodes.js';
+import { retrieveDocs } from './nodes/retrieveDocs.js';
 import { SupportState } from './state.js';
 
 /**
@@ -9,11 +10,13 @@ import { SupportState } from './state.js';
  * the work itself happens in the node functions.
  *
  *   START → classifyIntent → (routeByIntent) → one reply node → END
+ *   (the FAQ branch first searches the knowledge base: retrieveDocs → faqAnswer)
  */
 function buildSupportGraph() {
   return (
     new StateGraph(SupportState)
       .addNode('classifyIntent', classifyIntent)
+      .addNode('retrieveDocs', retrieveDocs)
       .addNode('faqAnswer', faqAnswer)
       .addNode('orderSupport', orderSupport)
       .addNode('escalation', escalation)
@@ -22,6 +25,7 @@ function buildSupportGraph() {
       .addEdge(START, 'classifyIntent')
       // Listing the possible destinations lets LangGraph validate and draw the graph.
       .addConditionalEdges('classifyIntent', routeByIntent, [...ROUTES])
+      .addEdge('retrieveDocs', 'faqAnswer')
       .addEdge('faqAnswer', END)
       .addEdge('orderSupport', END)
       .addEdge('escalation', END)

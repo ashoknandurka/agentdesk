@@ -71,6 +71,9 @@ for (const testCase of cases) {
     messages: testCase.conversation,
     intent: null,
     orderId: null,
+    searchQuery: null,
+    retrievedChunks: [],
+    retrievalFailed: false,
     replyModel: 'none',
     usage: NO_USAGE,
   } satisfies SupportStateType;

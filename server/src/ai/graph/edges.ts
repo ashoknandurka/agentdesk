@@ -2,7 +2,7 @@ import { ORDER_INTENTS } from './intents.js';
 import type { SupportStateType } from './state.js';
 
 /** The nodes that classifyIntent can route to. */
-export const ROUTES = ['faqAnswer', 'orderSupport', 'escalation', 'generalReply'] as const;
+export const ROUTES = ['retrieveDocs', 'orderSupport', 'escalation', 'generalReply'] as const;
 export type Route = (typeof ROUTES)[number];
 
 /**
@@ -12,7 +12,7 @@ export type Route = (typeof ROUTES)[number];
 export function routeByIntent(state: SupportStateType): Route {
   const intent = state.intent ?? 'GENERAL';
 
-  if (intent === 'FAQ') return 'faqAnswer';
+  if (intent === 'FAQ') return 'retrieveDocs'; // RAG: search first, then answer
   if (ORDER_INTENTS.has(intent)) return 'orderSupport';
   if (intent === 'HUMAN_ESCALATION' || intent === 'PAYMENT_ISSUE') return 'escalation';
   return 'generalReply'; // GREETING, GENERAL, UNSUPPORTED

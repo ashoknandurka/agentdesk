@@ -14,6 +14,12 @@ const classificationSchema = z.object({
     .string()
     .nullable()
     .describe('Order number the latest message is about (e.g. ORD1001), or null'),
+  searchQuery: z
+    .string()
+    .nullable()
+    .describe(
+      "For questions about policies, shipping, payments, or products: a short, self-contained search query for the store's policy documents that captures what the customer wants to know, using earlier messages for context. Otherwise null.",
+    ),
   reason: z.string().describe('One short sentence explaining the choice'),
 });
 
@@ -52,7 +58,8 @@ export async function classifyIntent(state: SupportStateType): Promise<SupportSt
     ]);
     const orderId = normalizeOrderId(parsed.orderId);
     logger.debug({ ...parsed, orderId }, 'Intent classified');
-    return { intent: parsed.intent, orderId, usage: usageOf(raw) };
+    const searchQuery = parsed.searchQuery?.trim().slice(0, 300) || null;
+    return { intent: parsed.intent, orderId, searchQuery, usage: usageOf(raw) };
   } catch (error) {
     logger.warn({ err: error }, 'Intent classification failed; using GENERAL');
     return { intent: 'GENERAL', orderId: null };

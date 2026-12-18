@@ -5,6 +5,14 @@
 export type MessageRole = 'user' | 'assistant';
 export type ConversationStatus = 'active' | 'escalated' | 'closed';
 
+/** A policy document (page) an assistant answer was based on. */
+export interface Source {
+  documentId: string;
+  title: string;
+  fileName: string;
+  page?: number;
+}
+
 export interface Message {
   id: string;
   conversationId: string;
@@ -12,6 +20,8 @@ export interface Message {
   content: string;
   /** Assistant messages: intent detected by the agent (we display it in development only). */
   intent?: string;
+  /** Assistant messages: policy documents the answer came from. */
+  sources?: Source[];
   createdAt: string;
 }
 

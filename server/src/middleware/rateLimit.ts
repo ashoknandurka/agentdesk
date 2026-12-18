@@ -26,3 +26,12 @@ export const chatRateLimit = rateLimit({
   legacyHeaders: false,
   handler: passToErrorHandler('You are sending messages too quickly. Please wait a minute.'),
 });
+
+/** Uploads are expensive (embedding every chunk), so they get their own small budget. */
+export const uploadRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  handler: passToErrorHandler('Too many uploads. Please try again later.'),
+});

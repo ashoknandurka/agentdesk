@@ -1,6 +1,11 @@
 import mongoose from 'mongoose';
 import { ConversationModel, type ConversationDoc } from './conversation.model.js';
-import type { ConversationRecord, Message, MessageMetadata } from './conversation.types.js';
+import type {
+  ConversationRecord,
+  Message,
+  MessageMetadata,
+  MessageSource,
+} from './conversation.types.js';
 import { MessageModel, type MessageDoc } from './message.model.js';
 
 /**
@@ -32,6 +37,16 @@ function toMessage(doc: MessageDoc): Message {
     role: doc.role,
     content: doc.content,
     ...(doc.metadata?.intent ? { intent: doc.metadata.intent } : {}),
+    ...(doc.sources?.length
+      ? {
+          sources: doc.sources.map(({ documentId, title, fileName, page }) => ({
+            documentId,
+            title,
+            fileName,
+            ...(page ? { page } : {}),
+          })),
+        }
+      : {}),
     createdAt: doc.createdAt.toISOString(),
   };
 }
@@ -94,6 +109,7 @@ export const conversationRepository = {
     userCreatedAt: Date;
     assistantText: string;
     assistantMetadata: MessageMetadata;
+    assistantSources?: MessageSource[];
     newTitle?: string;
   }): Promise<{ userMessage: Message; assistantMessage: Message }> {
     return mongoose.connection.transaction(async (session) => {
@@ -110,6 +126,7 @@ export const conversationRepository = {
             role: 'assistant',
             content: turn.assistantText,
             metadata: turn.assistantMetadata,
+            sources: turn.assistantSources?.length ? turn.assistantSources : undefined,
             createdAt: new Date(),
           },
         ],

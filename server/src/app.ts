@@ -9,6 +9,7 @@ import { notFound } from './middleware/notFound.js';
 import { apiRateLimit } from './middleware/rateLimit.js';
 import { chatRouter } from './modules/chat/chat.routes.js';
 import { conversationRouter } from './modules/conversations/conversation.routes.js';
+import { documentRouter } from './modules/documents/document.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 
 /**
@@ -43,6 +44,7 @@ export function createApp() {
   app.use('/api', apiRateLimit); // every route registered below this line is rate limited
   app.use('/api/conversations', conversationRouter);
   app.use('/api/chat', chatRouter);
+  app.use('/api/documents', documentRouter);
 
   // --- Fallbacks (must be last) ---
   app.use(notFound);

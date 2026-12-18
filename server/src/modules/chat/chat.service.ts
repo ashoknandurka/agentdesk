@@ -47,6 +47,7 @@ export async function sendMessage(
     userCreatedAt: receivedAt,
     assistantText: reply.text,
     assistantMetadata: reply.metadata,
+    assistantSources: reply.sources,
     newTitle: conversation.title === DEFAULT_TITLE ? titleFrom(text) : undefined,
   });
 

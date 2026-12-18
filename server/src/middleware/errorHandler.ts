@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from 'express';
+import { MulterError } from 'multer';
 import { ZodError, z } from 'zod';
 import { isProduction } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
@@ -24,6 +25,15 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
         message: err.issues[0]?.message ?? 'Invalid request',
         details: z.flattenError(err),
       },
+    });
+    return;
+  }
+
+  // File upload problems (too large, unexpected field…) raised by multer
+  if (err instanceof MulterError) {
+    const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+    res.status(tooLarge ? 413 : 400).json({
+      error: { code: tooLarge ? 'FILE_TOO_LARGE' : 'UPLOAD_ERROR', message: err.message },
     });
     return;
   }

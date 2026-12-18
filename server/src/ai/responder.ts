@@ -1,7 +1,11 @@
 import { AIMessage, HumanMessage, type BaseMessage } from '@langchain/core/messages';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
-import type { MessageMetadata, MessageRole } from '../modules/conversations/conversation.types.js';
+import type {
+  MessageMetadata,
+  MessageRole,
+  MessageSource,
+} from '../modules/conversations/conversation.types.js';
 import { AppError } from '../utils/AppError.js';
 import { getSupportGraph } from './graph/supportGraph.js';
 
@@ -14,6 +18,21 @@ export interface ChatTurn {
 export interface GeneratedReply {
   text: string;
   metadata: MessageMetadata;
+  /** Knowledge-base passages the answer was based on (empty if none). */
+  sources: MessageSource[];
+}
+
+/** One source per document page, in relevance order, at most 3. */
+function toSources(chunks: MessageSource[]): MessageSource[] {
+  const seen = new Set<string>();
+  const sources: MessageSource[] = [];
+  for (const { documentId, title, fileName, page } of chunks) {
+    const key = `${documentId}:${page ?? ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    sources.push({ documentId, title, fileName, ...(page ? { page } : {}) });
+  }
+  return sources.slice(0, 3);
 }
 
 /**
@@ -58,7 +77,9 @@ export async function generateReply(history: ChatTurn[]): Promise<GeneratedReply
     };
     logger.info(metadata, 'Agent reply generated');
 
-    return { text: reply.text.trim(), metadata };
+    // Only show sources when the model actually wrote an answer from them.
+    const sources = result.replyModel !== 'none' ? toSources(result.retrievedChunks) : [];
+    return { text: reply.text.trim(), metadata, sources };
   } catch (error) {
     logger.error({ err: error, latencyMs: Date.now() - startedAt }, 'Agent run failed');
     throw AppError.serviceUnavailable(

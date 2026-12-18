@@ -1,6 +1,7 @@
 import { AIMessage } from '@langchain/core/messages';
 import { env } from '../../../config/env.js';
 import { generateText } from '../../llm/generateText.js';
+import { groundedAnswerSituation } from '../../prompts/knowledgeBase.js';
 import { buildSupportSystemPrompt } from '../../prompts/supportAssistant.js';
 import type { SupportStateType, SupportStateUpdate } from '../state.js';
 
@@ -26,14 +27,23 @@ const fixedReply = (text: string): SupportStateUpdate => ({
   replyModel: 'none',
 });
 
-// ---------- FAQ (Phase 7 adds document search here) ----------
+// ---------- FAQ: answers grounded in the knowledge base (RAG) ----------
 
 export function faqAnswer(state: SupportStateType) {
-  return llmReply(
-    state,
-    `The customer is asking about store policies or general information.
-The official policy documents are not connected to you yet, so you cannot quote any policy. Acknowledge the question, say you cannot access the official policy details yet, and offer to connect them with a human support agent. Do not guess.`,
-  );
+  if (state.retrievalFailed) {
+    return fixedReply(
+      "I'm sorry, I can't search our policy documents right now. Please try again in a minute, or ask me to connect you with a human support agent.",
+    );
+  }
+
+  // Nothing relevant found: say so honestly instead of letting the model guess.
+  if (state.retrievedChunks.length === 0) {
+    return fixedReply(
+      "I couldn't find information about that in our store policies. Could you rephrase your question? I can also connect you with a human support agent.",
+    );
+  }
+
+  return llmReply(state, groundedAnswerSituation(state.retrievedChunks));
 }
 
 // ---------- Orders (Phase 8 adds real order tools here) ----------

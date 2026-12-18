@@ -3,6 +3,9 @@
  * They use plain strings for ids and dates, so nothing outside the repository needs to
  * know about Mongoose documents or ObjectIds.
  */
+import type { MessageSource } from './source.types.js';
+
+export type { MessageSource };
 export type MessageRole = 'user' | 'assistant';
 export type ConversationStatus = 'active' | 'escalated' | 'closed';
 
@@ -14,6 +17,8 @@ export interface Message {
   content: string;
   /** Assistant messages: the intent the agent detected (shown in development builds). */
   intent?: string;
+  /** Assistant messages: knowledge-base passages the answer was based on. */
+  sources?: MessageSource[];
   createdAt: string; // ISO date string: JSON has no Date type
 }
 

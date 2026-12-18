@@ -62,6 +62,21 @@ const envSchema = z.object({
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
   // How many previous messages we send to the model on each turn (short-term memory).
   CHAT_HISTORY_LIMIT: z.coerce.number().int().min(2).max(100).default(20),
+
+  // ---------- RAG: embeddings + knowledge base ----------
+  VOYAGE_API_KEY: z.string().min(1, 'is required: create a key at https://dashboard.voyageai.com'),
+  EMBEDDING_MODEL: z.string().min(1).default('voyage-4'),
+  // Must match the vector index. Changing model or dimensions = re-index all documents.
+  EMBEDDING_DIMENSIONS: z.coerce.number().int().positive().default(1024),
+  // Chunking: size and overlap in characters.
+  CHUNK_SIZE: z.coerce.number().int().min(200).max(4000).default(800),
+  CHUNK_OVERLAP: z.coerce.number().int().min(0).max(1000).default(150),
+  // Retrieval: how many chunks to fetch, and the minimum similarity score (0..1) to use one.
+  RAG_TOP_K: z.coerce.number().int().min(1).max(20).default(4),
+  RAG_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.68),
+  // Uploads
+  UPLOAD_DIR: z.string().min(1).default('uploads'),
+  MAX_UPLOAD_MB: z.coerce.number().positive().max(50).default(10),
 });
 
 const parsed = envSchema.safeParse(process.env);

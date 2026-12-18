@@ -54,7 +54,15 @@ export function ConversationSidebar({ conversations, loading, error, onNewChat, 
         ))}
       </nav>
 
-      <div className="border-t border-slate-200 px-4 py-3">
+      <div className="space-y-2 border-t border-slate-200 px-4 py-3">
+        <NavLink
+          to="/knowledge-base"
+          className={({ isActive }) =>
+            `block rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-indigo-50 text-indigo-900' : 'text-slate-700 hover:bg-slate-100'}`
+          }
+        >
+          📚 Knowledge base
+        </NavLink>
         <ApiStatus />
       </div>
     </aside>

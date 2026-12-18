@@ -1,5 +1,5 @@
 import { model, Schema, type Types } from 'mongoose';
-import type { MessageMetadata, MessageRole } from './conversation.types.js';
+import type { MessageMetadata, MessageRole, MessageSource } from './conversation.types.js';
 
 /** MongoDB collection: `messages`. One document per chat message. */
 export interface MessageDoc {
@@ -8,6 +8,7 @@ export interface MessageDoc {
   role: MessageRole;
   content: string;
   metadata?: MessageMetadata;
+  sources?: MessageSource[];
   createdAt: Date;
 }
 
@@ -30,6 +31,21 @@ const messageSchema = new Schema<MessageDoc>(
         },
         { _id: false },
       ),
+      default: undefined,
+    },
+    // Only on answers grounded in the knowledge base: which passages were used.
+    sources: {
+      type: [
+        new Schema<MessageSource>(
+          {
+            documentId: { type: String, required: true },
+            title: { type: String, required: true },
+            fileName: { type: String, required: true },
+            page: Number,
+          },
+          { _id: false },
+        ),
+      ],
       default: undefined,
     },
     // Messages never change, so only createdAt. Set explicitly by the repository so the
