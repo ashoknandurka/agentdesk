@@ -27,3 +27,6 @@ npm-debug.log*
 .idea/
 .DS_Store
 *.sw?
+
+# Single-suite eval reports (the full report, server/evals/report.md, is committed)
+server/evals/report-*.md

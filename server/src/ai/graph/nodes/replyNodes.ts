@@ -60,26 +60,33 @@ export function generalReply(state: SupportStateType) {
 // ---------- After a human support agent hands the conversation back ----------
 
 /**
- * If the customer's last message is still unanswered (they asked something just before
- * the hand-back), answer it with the LLM, using what the support agent said or noted.
- * Otherwise a fixed "I'm back" message is enough: no LLM call needed.
+ * Writes the assistant's first message after a human support agent hands back.
+ * The LLM is needed only when there is something to say:
+ *  - the customer's last message is still unanswered (they asked something), or
+ *  - the agent left a note (e.g. "refund approved, 5–7 days") that the customer should hear.
+ * Otherwise a fixed "I'm back" message is enough: no LLM call, no cost.
  */
 export async function handbackReply(state: SupportStateType): Promise<SupportStateUpdate> {
   const ticket = state.handoffTicket ?? 'your ticket';
-  // The agent's note isn't part of the chat: look at the last real message before it.
-  const last = dialogue(state.messages).findLast((m) => !isHandoffNote(m));
+  const lastMessage = state.messages.at(-1);
+  const hasNewNote = lastMessage !== undefined && isHandoffNote(lastMessage); // added by humanHandoff
+  // The note isn't part of the chat: look at the last real message before it.
+  const lastSaid = dialogue(state.messages).findLast((m) => !isHandoffNote(m));
+  const customerWaiting = HumanMessage.isInstance(lastSaid);
 
-  const reply = HumanMessage.isInstance(last)
-    ? await llmReply(
-        state,
-        `Our human support team has just handed this conversation back to you (ticket ${ticket}). ` +
-          'Start with one short sentence saying you are taking over from the support team. ' +
-          "Then answer the customer's latest message using what the [Human support agent] messages said or noted. " +
-          'If they do not answer it, say so honestly and offer to help further.',
-      )
-    : fixedReply(
-        `Our support team has handed this conversation back to me (ticket ${ticket}). Is there anything else I can help you with?`,
-      );
+  const reply =
+    customerWaiting || hasNewNote
+      ? await llmReply(
+          state,
+          `Our human support team has just handed this conversation back to you (ticket ${ticket}). ` +
+            'Start with one short sentence saying you are taking over from the support team. ' +
+            "If the customer has a question the support agent's replies did not answer, answer it using what the [Human support agent] messages said or noted; if they do not cover it, say so honestly. " +
+            "Otherwise, briefly pass on any information from the agent's note that the customer has not been told yet. " +
+            'End by asking if there is anything else you can help with.',
+        )
+      : fixedReply(
+          `Our support team has handed this conversation back to me (ticket ${ticket}). Is there anything else I can help you with?`,
+        );
   return { ...reply, handoffTicket: null };
 }
 

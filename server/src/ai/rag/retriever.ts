@@ -44,6 +44,19 @@ async function embedQueryCached(query: string): Promise<number[]> {
 }
 
 /**
+ * Embeds many questions in ONE request and caches them, so the following searches don't
+ * call the embeddings API at all (used by the evals; also handy to pre-warm common FAQs).
+ */
+export async function warmQueryCache(queries: string[]): Promise<void> {
+  const missing = [...new Set(queries.map((q) => q.trim().toLowerCase()))].filter(
+    (key) => !queryVectorCache.has(key),
+  );
+  if (missing.length === 0) return;
+  const vectors = await getEmbeddings().embedQueries(missing);
+  missing.forEach((key, i) => queryVectorCache.set(key, vectors[i]!));
+}
+
+/**
  * Semantic search over the knowledge base:
  *   1. embed the question (input_type "query")
  *   2. $vectorSearch finds the chunks with the closest vectors

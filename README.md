@@ -58,3 +58,42 @@ from the seed script, standing in for the shop's real order system.
 | `npm run lint` / `lint:fix`             | ESLint                          |
 | `npm run format` / `format:check`       | Prettier                        |
 | `npm run db:up` / `db:down` / `db:logs` | Manage the MongoDB container    |
+
+## Tests
+
+```bash
+npm test                                # all tests (unit + integration), ~20 s
+npm run test:unit -w server             # pure functions only, no database, ~2 s
+npm run test:integration -w server      # API + database + agent graph
+npm run test:coverage -w server         # with a coverage report in server/coverage/
+```
+
+The tests need the MongoDB container (`npm run db:up`), but **no API keys and no
+internet**: the LLM and the embeddings are replaced by fakes (`server/test/helpers/`), so
+the results are the same on every run. They use their own database, `agentdesk_test`,
+which is wiped at the start of each run; your development data is never touched.
+
+## AI evaluation
+
+The tests check that the code is correct. The evaluation measures how good the **real AI**
+is: it runs a fixed set of questions with known answers through Gemini and Voyage and
+writes the scores to `server/evals/report.md`.
+
+```bash
+npm run eval:setup -w server            # once: demo data + policies in the agentdesk_eval database
+npm run eval -w server                  # all suites, ~10 min, ~90 LLM calls
+npm run eval -w server -- retrieval     # one suite: intents | retrieval | answers
+npm run eval -w server -- --no-judge    # skip the LLM judge (fewer calls)
+```
+
+| Suite       | Measures                                                                                                        |
+| ----------- | --------------------------------------------------------------------------------------------------------------- |
+| `intents`   | Classification accuracy, including Hinglish and prompt injection                                                |
+| `retrieval` | Hit@1, Hit@k, MRR, false positives, both for the raw question and for the classifier’s rewritten query          |
+| `answers`   | End-to-end: facts, tools used, forbidden claims (leaks, false success), groundedness (LLM judge), latency, cost |
+
+The questions and their expected answers are in `server/src/evals/dataset.ts`. Run the
+evaluation after changing a prompt, the model, the chunking or `RAG_MIN_SCORE`, and compare
+the report with the previous one. Scores vary a little between runs because LLM output
+does. The free tier limits requests per minute; raise `EVAL_DELAY_MS` (default 2500) if
+you hit rate-limit errors.

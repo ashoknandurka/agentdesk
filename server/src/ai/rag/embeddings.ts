@@ -9,6 +9,7 @@ export function getEmbeddings() {
     apiKey: env.VOYAGE_API_KEY,
     model: env.EMBEDDING_MODEL,
     dimensions: env.EMBEDDING_DIMENSIONS,
+    queryRateLimitRetries: env.VOYAGE_QUERY_RATE_LIMIT_RETRIES,
   });
   return embeddings;
 }

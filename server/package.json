@@ -7,10 +7,16 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "llm:ping": "tsx src/scripts/llmPing.ts",
     "graph:draw": "tsx src/scripts/drawGraph.ts",
-    "eval:intents": "LOG_LEVEL=warn tsx src/scripts/evalIntents.ts",
+    "eval": "LOG_LEVEL=error MONGODB_DB_NAME=agentdesk_eval VOYAGE_QUERY_RATE_LIMIT_RETRIES=3 tsx src/evals/runEvals.ts",
+    "eval:setup": "MONGODB_DB_NAME=agentdesk_eval npm run seed:demo && MONGODB_DB_NAME=agentdesk_eval npm run seed:docs",
     "seed:docs": "LOG_LEVEL=warn tsx src/scripts/seedDocuments.ts",
     "rag:search": "LOG_LEVEL=warn tsx src/scripts/ragSearch.ts",
     "seed:demo": "LOG_LEVEL=warn tsx src/scripts/seedDemoData.ts",
@@ -41,7 +47,11 @@
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.12",
+    "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "pino-pretty": "^13.2.0",
-    "tsx": "^4.23.16"
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2"
   }
 }

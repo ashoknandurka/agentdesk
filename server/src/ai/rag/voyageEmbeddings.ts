@@ -18,6 +18,11 @@ interface VoyageEmbeddingsParams extends EmbeddingsParams {
   dimensions: number;
   /** Texts per request. Voyage allows up to 1000 inputs, but smaller batches fail less. */
   batchSize?: number;
+  /**
+   * How often a QUESTION embedding waits and retries after a rate limit (429).
+   * 0 for live chat (a customer is waiting: fail fast); higher for batch jobs like evals.
+   */
+  queryRateLimitRetries?: number;
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -50,6 +55,7 @@ export class VoyageEmbeddings extends Embeddings {
   private readonly model: string;
   private readonly dimensions: number;
   private readonly batchSize: number;
+  private readonly queryRateLimitRetries: number;
 
   constructor(params: VoyageEmbeddingsParams) {
     // onFailedAttempt: let 429s through to our own wait-and-retry logic (see embed()).
@@ -64,6 +70,7 @@ export class VoyageEmbeddings extends Embeddings {
     this.model = params.model;
     this.dimensions = params.dimensions;
     this.batchSize = params.batchSize ?? 64;
+    this.queryRateLimitRetries = params.queryRateLimitRetries ?? 0;
   }
 
   /**
@@ -84,9 +91,19 @@ export class VoyageEmbeddings extends Embeddings {
    * we fail fast and the agent tells the customer it can't search right now.
    */
   async embedQuery(text: string): Promise<number[]> {
-    const [vector] = await this.embed([text], 'query', 0);
+    const [vector] = await this.embed([text], 'query', this.queryRateLimitRetries);
     if (!vector) throw new Error('Voyage returned no embedding');
     return vector;
+  }
+
+  /** Several search questions in ONE request (one rate-limit slot instead of many). */
+  async embedQueries(texts: string[]): Promise<number[][]> {
+    const vectors: number[][] = [];
+    for (let i = 0; i < texts.length; i += this.batchSize) {
+      const batch = texts.slice(i, i + this.batchSize);
+      vectors.push(...(await this.embed(batch, 'query', Math.max(this.queryRateLimitRetries, 3))));
+    }
+    return vectors;
   }
 
   private async embed(

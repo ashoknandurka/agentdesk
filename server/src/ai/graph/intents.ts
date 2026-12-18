@@ -23,7 +23,7 @@ export const INTENT_DESCRIPTIONS: Record<Intent, string> = {
   ORDER_STATUS:
     'Where a specific order is, when it will arrive, tracking, or delivery problems. E.g. "Where is my order?", "When will it arrive?"',
   RETURN_REQUEST:
-    'The customer wants to return or exchange items from a specific order, or asks if their order can be returned.',
+    'The customer wants to return or exchange items from a specific order, or asks if their order can be returned. Includes items that arrived damaged, broken, defective, stopped working, or are the wrong size.',
   CANCEL_ORDER: 'The customer wants to cancel a specific order.',
   PAYMENT_ISSUE:
     'A problem with a charge on a specific purchase: charged twice, wrong amount, payment failed but money was taken, refund not received.',

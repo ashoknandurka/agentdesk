@@ -10,7 +10,7 @@ import { connectDB, disconnectDB } from '../config/db.js';
 import { documentService, ingestDocument } from '../modules/documents/document.service.js';
 import type { DocumentCategory } from '../modules/documents/document.types.js';
 import { AppError } from '../utils/AppError.js';
-import { DEMO_CUSTOMER_ID as DEMO_USER_ID } from './demoAccounts.js';
+import { DEMO_ADMIN_ID } from './demoAccounts.js';
 
 const SEED_DIR = path.resolve('seed/policies');
 
@@ -33,7 +33,7 @@ for (const fileName of (await readdir(SEED_DIR)).filter((f) => f.endsWith('.pdf'
       fileName,
       mimeType: 'application/pdf',
       category: CATEGORY_BY_FILE[fileName] ?? 'other',
-      uploadedBy: DEMO_USER_ID,
+      uploadedBy: DEMO_ADMIN_ID, // policies are managed by the store admin
     });
     console.log(`✅ ${fileName}: ${document.pageCount} pages → ${document.chunkCount} chunks`);
   } catch (error) {

@@ -30,7 +30,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
   CLIENT_ORIGIN: z.url().default('http://localhost:5173'),
-  LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
+  LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent']).default('info'),
 
   MONGODB_URI: z
     .string()
@@ -70,6 +70,9 @@ const envSchema = z.object({
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
   // How many previous messages we send to the model on each turn (short-term memory).
   CHAT_HISTORY_LIMIT: z.coerce.number().int().min(2).max(100).default(20),
+  // Per-user limits on the expensive endpoints. The tests raise them (many messages).
+  RATE_LIMIT_API_PER_15MIN: z.coerce.number().int().positive().default(300),
+  RATE_LIMIT_CHAT_PER_MIN: z.coerce.number().int().positive().default(10),
   // LangGraph checkpoints (saved agent state per conversation) expire after this much inactivity.
   CHECKPOINT_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 
@@ -78,12 +81,14 @@ const envSchema = z.object({
   EMBEDDING_MODEL: z.string().min(1).default('voyage-4'),
   // Must match the vector index. Changing model or dimensions = re-index all documents.
   EMBEDDING_DIMENSIONS: z.coerce.number().int().positive().default(1024),
+  // Live chat fails fast on a rate limit (0). Batch jobs such as `npm run eval` wait (3).
+  VOYAGE_QUERY_RATE_LIMIT_RETRIES: z.coerce.number().int().min(0).max(10).default(0),
   // Chunking: size and overlap in characters.
   CHUNK_SIZE: z.coerce.number().int().min(200).max(4000).default(800),
   CHUNK_OVERLAP: z.coerce.number().int().min(0).max(1000).default(150),
   // Retrieval: how many chunks to fetch, and the minimum similarity score (0..1) to use one.
   RAG_TOP_K: z.coerce.number().int().min(1).max(20).default(4),
-  RAG_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.68),
+  RAG_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.7),
   // Uploads
   UPLOAD_DIR: z.string().min(1).default('uploads'),
   MAX_UPLOAD_MB: z.coerce.number().positive().max(50).default(10),

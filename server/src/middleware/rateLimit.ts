@@ -1,5 +1,6 @@
 import { ipKeyGenerator, rateLimit, type RateLimitExceededEventHandler } from 'express-rate-limit';
 import type { Request } from 'express';
+import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
 
 /**
@@ -18,7 +19,7 @@ const userOrIp = (req: Request) => req.user?.id ?? ipKeyGenerator(req.ip ?? 'unk
 
 export const apiRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 300,
+  limit: env.RATE_LIMIT_API_PER_15MIN,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   handler: passToErrorHandler('Too many requests, please try again later'),
@@ -26,7 +27,7 @@ export const apiRateLimit = rateLimit({
 
 export const chatRateLimit = rateLimit({
   windowMs: 60 * 1000,
-  limit: 10,
+  limit: env.RATE_LIMIT_CHAT_PER_MIN,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   keyGenerator: userOrIp,
