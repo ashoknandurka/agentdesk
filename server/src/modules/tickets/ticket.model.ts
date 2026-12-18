@@ -5,11 +5,20 @@ import {
   TICKET_STATUSES,
   type TicketCategory,
   type TicketCreator,
+  type TicketEventType,
   type TicketPriority,
   type TicketStatus,
 } from './ticket.types.js';
 
-/** MongoDB collection: `supporttickets`. Phase 11 adds assignment and human replies. */
+export interface TicketEventDoc {
+  type: TicketEventType;
+  byUserId?: Types.ObjectId; // absent when the AI assistant did it
+  byName: string;
+  detail?: string;
+  at: Date;
+}
+
+/** MongoDB collection: `supporttickets`. */
 export interface TicketDoc {
   _id: Types.ObjectId;
   ticketNumber: string;
@@ -22,6 +31,11 @@ export interface TicketDoc {
   subject: string;
   description: string;
   createdBy: TicketCreator;
+  assignedTo?: Types.ObjectId;
+  assignedToName?: string; // copied, so the queue needs no extra lookup
+  resolvedAt?: Date;
+  /** Audit trail, oldest first. Only ever appended to ($push). */
+  history: TicketEventDoc[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -38,11 +52,30 @@ const ticketSchema = new Schema<TicketDoc>(
     subject: { type: String, required: true, trim: true, maxlength: 150 },
     description: { type: String, required: true, trim: true, maxlength: 2000 },
     createdBy: { type: String, enum: ['ai_assistant', 'customer', 'agent'], required: true },
+    assignedTo: { type: Schema.Types.ObjectId, ref: 'User' },
+    assignedToName: String,
+    resolvedAt: Date,
+    history: {
+      type: [
+        new Schema<TicketEventDoc>(
+          {
+            type: { type: String, required: true },
+            byUserId: { type: Schema.Types.ObjectId, ref: 'User' },
+            byName: { type: String, required: true },
+            detail: { type: String, maxlength: 500 },
+            at: { type: Date, required: true },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
   },
   { timestamps: true, versionKey: false },
 );
 
-ticketSchema.index({ status: 1, createdAt: -1 }); // support dashboard queue (Phase 11)
+ticketSchema.index({ status: 1, createdAt: -1 }); // support dashboard queue
+ticketSchema.index({ assignedTo: 1, status: 1 }); // "my tickets" for an agent
 ticketSchema.index({ userId: 1, createdAt: -1 }); // "my tickets"
 ticketSchema.index({ conversationId: 1, category: 1 }); // duplicate check (same chat)
 ticketSchema.index({ orderNumber: 1, category: 1 }); // duplicate check (same order)

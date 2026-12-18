@@ -1,9 +1,9 @@
-import { AIMessage } from '@langchain/core/messages';
+import { AIMessage, HumanMessage } from '@langchain/core/messages';
 import { env } from '../../../config/env.js';
 import { generateText } from '../../llm/generateText.js';
 import { groundedAnswerSituation } from '../../prompts/knowledgeBase.js';
 import { buildSupportSystemPrompt } from '../../prompts/supportAssistant.js';
-import { dialogue } from '../messages.js';
+import { dialogue, isHandoffNote } from '../messages.js';
 import type { SupportStateType, SupportStateUpdate } from '../state.js';
 
 /**
@@ -55,6 +55,32 @@ export function generalReply(state: SupportStateType) {
       ? 'The request is unrelated to this store. Politely say you can only help with questions about shopping with us (orders, returns, refunds, payments, products).'
       : 'Greet the customer or answer their general support question. If it is unclear what they need, ask one short clarifying question.';
   return llmReply(state, situation);
+}
+
+// ---------- After a human support agent hands the conversation back ----------
+
+/**
+ * If the customer's last message is still unanswered (they asked something just before
+ * the hand-back), answer it with the LLM, using what the support agent said or noted.
+ * Otherwise a fixed "I'm back" message is enough: no LLM call needed.
+ */
+export async function handbackReply(state: SupportStateType): Promise<SupportStateUpdate> {
+  const ticket = state.handoffTicket ?? 'your ticket';
+  // The agent's note isn't part of the chat: look at the last real message before it.
+  const last = dialogue(state.messages).findLast((m) => !isHandoffNote(m));
+
+  const reply = HumanMessage.isInstance(last)
+    ? await llmReply(
+        state,
+        `Our human support team has just handed this conversation back to you (ticket ${ticket}). ` +
+          'Start with one short sentence saying you are taking over from the support team. ' +
+          "Then answer the customer's latest message using what the [Human support agent] messages said or noted. " +
+          'If they do not answer it, say so honestly and offer to help further.',
+      )
+    : fixedReply(
+        `Our support team has handed this conversation back to me (ticket ${ticket}). Is there anything else I can help you with?`,
+      );
+  return { ...reply, handoffTicket: null };
 }
 
 // ---------- Fallback (used by the graph's error handlers) ----------

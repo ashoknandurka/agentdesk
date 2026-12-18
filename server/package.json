@@ -14,7 +14,6 @@
     "seed:docs": "LOG_LEVEL=warn tsx src/scripts/seedDocuments.ts",
     "rag:search": "LOG_LEVEL=warn tsx src/scripts/ragSearch.ts",
     "seed:demo": "LOG_LEVEL=warn tsx src/scripts/seedDemoData.ts",
-    "support:agent": "LOG_LEVEL=warn tsx src/scripts/supportAgent.ts",
     "graph:trace": "LOG_LEVEL=warn tsx src/scripts/traceGraph.ts"
   },
   "dependencies": {

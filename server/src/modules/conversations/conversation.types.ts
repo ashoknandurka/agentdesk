@@ -45,7 +45,15 @@ export interface Message {
   action?: MessageAction;
   /** Assistant messages: names of the tools the agent used (shown in development builds). */
   toolsUsed?: string[];
+  /** Human-agent messages: the agent's FIRST name ("Arjun · Support team"). */
+  authorName?: string;
   createdAt: string; // ISO date string: JSON has no Date type
+}
+
+/** Who wrote a human-agent message (stored for accountability). */
+export interface MessageAuthor {
+  userId: string;
+  name: string;
 }
 
 /** Facts about how an assistant reply was produced (stored for analysis and debugging). */

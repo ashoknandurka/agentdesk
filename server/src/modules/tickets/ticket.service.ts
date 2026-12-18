@@ -7,10 +7,9 @@ import {
   type TicketCategory,
   type TicketCreator,
   type TicketPriority,
-  type TicketStatus,
 } from './ticket.types.js';
 
-function toTicket(doc: TicketDoc): SupportTicket {
+export function toTicket(doc: TicketDoc): SupportTicket {
   return {
     ticketNumber: doc.ticketNumber,
     category: doc.category,
@@ -21,6 +20,10 @@ function toTicket(doc: TicketDoc): SupportTicket {
     ...(doc.orderNumber ? { orderNumber: doc.orderNumber } : {}),
     ...(doc.conversationId ? { conversationId: doc.conversationId.toString() } : {}),
     createdBy: doc.createdBy,
+    ...(doc.assignedTo
+      ? { assignedTo: { id: doc.assignedTo.toString(), name: doc.assignedToName ?? 'Agent' } }
+      : {}),
+    ...(doc.resolvedAt ? { resolvedAt: doc.resolvedAt.toISOString() } : {}),
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };
@@ -85,6 +88,14 @@ export const ticketService = {
       subject: input.subject,
       description: input.description,
       createdBy: input.createdBy,
+      history: [
+        {
+          type: 'created',
+          byName: input.createdBy === 'ai_assistant' ? 'AI assistant' : 'Customer',
+          ...(input.createdBy === 'customer' ? { byUserId: input.userId } : {}),
+          at: new Date(),
+        },
+      ],
     });
 
     return { ticket: toTicket(doc.toObject()), created: true };
@@ -100,14 +111,5 @@ export const ticketService = {
 
   async countOpen(userId: string): Promise<number> {
     return TicketModel.countDocuments({ userId, status: { $in: OPEN_TICKET_STATUSES } });
-  },
-
-  async findByNumber(ticketNumber: string): Promise<(SupportTicket & { userId: string }) | null> {
-    const doc = await TicketModel.findOne({ ticketNumber }).lean<TicketDoc>();
-    return doc ? { ...toTicket(doc), userId: doc.userId.toString() } : null;
-  },
-
-  async setStatus(ticketNumber: string, status: TicketStatus): Promise<void> {
-    await TicketModel.updateOne({ ticketNumber }, { status });
   },
 };

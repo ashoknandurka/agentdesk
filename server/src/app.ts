@@ -14,6 +14,7 @@ import { chatRouter } from './modules/chat/chat.routes.js';
 import { conversationRouter } from './modules/conversations/conversation.routes.js';
 import { documentRouter } from './modules/documents/document.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
+import { supportRouter } from './modules/support/support.routes.js';
 import { orderRouter } from './modules/orders/order.routes.js';
 import { ticketRouter } from './modules/tickets/ticket.routes.js';
 
@@ -58,6 +59,9 @@ export function createApp() {
   app.use('/api/chat', requireAuth, chatRouter);
   app.use('/api/orders', requireAuth, orderRouter);
   app.use('/api/tickets', requireAuth, ticketRouter);
+
+  // Support staff: the human support dashboard (sees ALL customers' tickets).
+  app.use('/api/support', requireRole('agent', 'admin'), supportRouter);
 
   // Staff only: the knowledge base changes what the assistant tells every customer.
   app.use('/api/documents', requireRole('admin'), documentRouter);

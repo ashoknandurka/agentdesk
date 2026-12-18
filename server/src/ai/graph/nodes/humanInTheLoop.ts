@@ -10,6 +10,7 @@ import type {
   HandoffResume,
   HumanHandoffInterrupt,
 } from '../interrupts.js';
+import { HANDOFF_NOTE_PREFIX } from '../messages.js';
 import type { SupportStateType, SupportStateUpdate } from '../state.js';
 
 /**
@@ -89,8 +90,8 @@ export async function executeAction(
 
 /**
  * After a ticket is created, a human support agent takes over this conversation.
- * The graph stays paused until the agent hands it back (support dashboard, Phase 11;
- * for now `npm run support:agent`). Meanwhile the chat service saves the customer's
+ * The graph stays paused until the agent clicks "Hand back to AI" in the support dashboard
+ * (supportService.handBack). Meanwhile the chat service saves the customer's
  * messages without running the AI.
  */
 export function humanHandoff(state: SupportStateType): SupportStateUpdate {
@@ -102,14 +103,14 @@ export function humanHandoff(state: SupportStateType): SupportStateUpdate {
     ticketNumber,
   });
 
-  // Back from the human: add what was said in the meantime to the assistant's memory.
+  // Back from the human: add what was said in the meantime to the assistant's memory,
+  // plus the agent's note (e.g. "refund approved, 5–7 business days"), so the assistant
+  // can use it now AND in later turns. handbackReply (next node) then writes the answer.
   const transcript = resume.transcript.map((m) =>
     m.role === 'user'
       ? new HumanMessage(m.content)
       : new AIMessage(`[Human support agent] ${m.content}`),
   );
-  const closing = new AIMessage(
-    `Our support team has handed this conversation back to me (ticket ${ticketNumber}). Is there anything else I can help you with?`,
-  );
-  return { messages: [...transcript, closing], handoffTicket: null, replyModel: 'none' };
+  const note = resume.note ? [new AIMessage(`${HANDOFF_NOTE_PREFIX} ${resume.note}`)] : [];
+  return { messages: [...transcript, ...note] };
 }

@@ -70,7 +70,9 @@ export function MessageBubble({ message, onDecide, busy }: Props) {
         } ${message.pending ? 'opacity-70' : ''}`}
       >
         {isHumanAgent && (
-          <p className="mb-1 text-xs font-semibold text-emerald-700">👤 Support team</p>
+          <p className="mb-1 text-xs font-semibold text-emerald-700">
+            👤 {message.authorName ? `${message.authorName} · Support team` : 'Support team'}
+          </p>
         )}
         {/* whitespace-pre-wrap keeps the customer's line breaks */}
         <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{message.content}</p>

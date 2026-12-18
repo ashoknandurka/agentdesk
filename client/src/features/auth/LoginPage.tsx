@@ -1,14 +1,14 @@
-import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { AuthForm } from './AuthForm';
 import { useAuth } from './authContext';
 
 export function LoginPage() {
   const { user, login } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? '/';
+  const from = (location.state as { from?: string } | null)?.from;
 
-  if (user) return <Navigate to={from} replace />;
+  // Back to the page they wanted; otherwise staff start in the support dashboard.
+  if (user) return <Navigate to={from ?? (user.role === 'customer' ? '/' : '/support')} replace />;
 
   return (
     <AuthForm
@@ -20,8 +20,7 @@ export function LoginPage() {
         { name: 'password', label: 'Password', type: 'password', autoComplete: 'current-password' },
       ]}
       onSubmit={async ({ email = '', password = '' }) => {
-        await login({ email, password });
-        await navigate(from, { replace: true });
+        await login({ email, password }); // re-renders: the <Navigate> above takes over
       }}
       footer={
         <>

@@ -16,6 +16,8 @@ export interface MessageDoc {
   metadata?: MessageMetadata;
   sources?: MessageSource[];
   action?: MessageAction;
+  /** Only on 'agent' messages: which support agent wrote it. */
+  author?: { userId: Types.ObjectId; name: string };
   createdAt: Date;
 }
 
@@ -78,6 +80,16 @@ const messageSchema = new Schema<MessageDoc>(
             enum: ['pending', 'confirmed', 'declined', 'failed', 'expired'],
             required: true,
           },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
+    author: {
+      type: new Schema<NonNullable<MessageDoc['author']>>(
+        {
+          userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+          name: { type: String, required: true },
         },
         { _id: false },
       ),

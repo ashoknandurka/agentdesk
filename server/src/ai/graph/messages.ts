@@ -46,3 +46,9 @@ export function trimToRecentTurns(messages: BaseMessage[], maxTurns: number): Re
     .slice(0, keepFrom)
     .flatMap((m) => (m.id ? [new RemoveMessage({ id: m.id })] : []));
 }
+
+/** Marks a support agent's note to the assistant (added on hand-back; not a chat reply). */
+export const HANDOFF_NOTE_PREFIX = '[Human support agent] Note for the assistant:';
+
+export const isHandoffNote = (m: BaseMessage) =>
+  AIMessage.isInstance(m) && m.text.startsWith(HANDOFF_NOTE_PREFIX);

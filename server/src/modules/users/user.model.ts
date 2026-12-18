@@ -3,7 +3,7 @@ import { model, Schema, type Types } from 'mongoose';
 /**
  * Roles decide what a user may do (checked by requireRole on the server):
  *  - customer: chat, own orders and tickets
- *  - agent:    human support staff (support dashboard, Phase 11)
+ *  - agent:    human support staff (the /support dashboard)
  *  - admin:    everything, including the knowledge base
  * Public registration always creates a 'customer'; staff accounts are created by an admin
  * (or the seed script in development).

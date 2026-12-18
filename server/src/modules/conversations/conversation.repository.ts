@@ -6,6 +6,7 @@ import type {
   ConversationRecord,
   Message,
   MessageAction,
+  MessageAuthor,
   MessageRole,
   MessageMetadata,
   MessageSource,
@@ -66,6 +67,7 @@ function toMessage(doc: MessageDoc): Message {
     ...(doc.metadata?.toolCalls?.length
       ? { toolsUsed: doc.metadata.toolCalls.map((call) => call.name) }
       : {}),
+    ...(doc.author ? { authorName: doc.author.name.split(' ')[0] } : {}),
     createdAt: doc.createdAt.toISOString(),
   };
 }
@@ -208,6 +210,7 @@ export const conversationRepository = {
     content: string;
     createdAt?: Date;
     metadata?: MessageMetadata;
+    author?: MessageAuthor;
   }): Promise<Message> {
     const [doc] = await MessageModel.create([{ createdAt: new Date(), ...input }]);
     await ConversationModel.updateOne({ _id: input.conversationId }, {});

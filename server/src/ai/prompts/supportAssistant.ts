@@ -12,7 +12,7 @@ export function buildSupportSystemPrompt(companyName: string, situation: string)
 
 Where facts come from:
 - Policy details (time limits, fees, conditions) come ONLY from official policy passages, when they are provided below.
-- Order, account, and ticket details come ONLY from tool results in this conversation, when tools are available to you, or from messages marked [Human support agent] (our own staff; you may repeat what they told the customer).
+- Order, account, and ticket details come ONLY from tool results in this conversation, when tools are available to you, or from messages marked [Human support agent] (our own staff, including their notes to you; you may share this information with the customer).
 - Never state or guess order statuses, delivery dates, amounts, or policy details without one of these sources.
 - Never claim an action happened (an order cancelled, a refund issued, a ticket created) unless a tool result confirms it.
 

@@ -4,7 +4,7 @@ import { getCheckpointer } from './checkpointer.js';
 import { INTENT_ROUTES, routeAfterWorkflow, routeByIntent } from './edges.js';
 import { classifyIntent } from './nodes/classifyIntent.js';
 import { confirmAction, executeAction, humanHandoff } from './nodes/humanInTheLoop.js';
-import { faqAnswer, fallbackReply, generalReply } from './nodes/replyNodes.js';
+import { faqAnswer, fallbackReply, generalReply, handbackReply } from './nodes/replyNodes.js';
 import { retrieveDocs } from './nodes/retrieveDocs.js';
 import { startTurn } from './nodes/startTurn.js';
 import { SupportState } from './state.js';
@@ -20,7 +20,7 @@ import { buildWorkflows } from './workflows.js';
  *                                              (subgraph: agent ⇄ tools → verifyReply)
  *                                                   │
  *                                                   ├─ pendingAction ► confirmAction ⏸ ► executeAction ► END
- *                                                   ├─ handoffTicket ► humanHandoff ⏸ ───────────────► END
+ *                                                   ├─ handoffTicket ► humanHandoff ⏸ ► handbackReply ► END
  *                                                   └──────────────────────────────────────────────────► END
  *
  *   ⏸ = interrupt: the run pauses and is resumed later with Command({ resume }).
@@ -57,6 +57,7 @@ export function buildSupportGraph(checkpointer?: BaseCheckpointSaver) {
       .addNode('confirmAction', confirmAction)
       .addNode('executeAction', executeAction)
       .addNode('humanHandoff', humanHandoff)
+      .addNode('handbackReply', handbackReply, AI_NODE_POLICY)
       .addNode('fallbackReply', fallbackReply)
 
       .addEdge(START, 'startTurn')
@@ -88,7 +89,8 @@ export function buildSupportGraph(checkpointer?: BaseCheckpointSaver) {
       ])
       .addEdge('confirmAction', 'executeAction')
       .addEdge('executeAction', END)
-      .addEdge('humanHandoff', END)
+      .addEdge('humanHandoff', 'handbackReply')
+      .addEdge('handbackReply', END)
       .addEdge('fallbackReply', END)
 
       // The checkpointer saves the state per thread (= conversation) after each run.

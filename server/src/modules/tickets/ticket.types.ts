@@ -29,6 +29,16 @@ export const OPEN_TICKET_STATUSES: readonly TicketStatus[] = [
 
 export type TicketCreator = 'ai_assistant' | 'customer' | 'agent';
 
+/** One line of the ticket's audit trail: who did what, when. */
+export type TicketEventType = 'created' | 'assigned' | 'status_changed' | 'replied' | 'handed_back';
+export interface TicketEvent {
+  type: TicketEventType;
+  /** Display name of who did it ("AI assistant" for the assistant). */
+  by: string;
+  detail?: string;
+  at: string;
+}
+
 export interface SupportTicket {
   ticketNumber: string;
   category: TicketCategory;
@@ -39,6 +49,9 @@ export interface SupportTicket {
   orderNumber?: string;
   conversationId?: string;
   createdBy: TicketCreator;
+  /** The support agent working on it. */
+  assignedTo?: { id: string; name: string };
+  resolvedAt?: string;
   createdAt: string;
   updatedAt: string;
 }

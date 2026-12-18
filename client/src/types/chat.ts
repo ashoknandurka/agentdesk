@@ -40,6 +40,8 @@ export interface Message {
   action?: MessageAction;
   /** Assistant messages: tools the agent used (we display them in development only). */
   toolsUsed?: string[];
+  /** Human-agent messages: the agent's first name. */
+  authorName?: string;
   createdAt: string;
 }
 

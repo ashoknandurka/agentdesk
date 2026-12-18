@@ -82,6 +82,14 @@ export function ConversationSidebar({ conversations, loading, error, onNewChat, 
             </button>
           </div>
         )}
+        {(user?.role === 'agent' || user?.role === 'admin') && (
+          <NavLink
+            to="/support"
+            className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+          >
+            🎧 Support dashboard
+          </NavLink>
+        )}
         {user?.role === 'admin' && (
           <NavLink
             to="/knowledge-base"
