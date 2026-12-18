@@ -16,4 +16,8 @@ export class AppError extends Error {
   static notFound(message = 'Resource not found') {
     return new AppError(404, 'NOT_FOUND', message);
   }
+
+  static tooManyRequests(message = 'Too many requests, please slow down') {
+    return new AppError(429, 'RATE_LIMITED', message);
+  }
 }

@@ -6,6 +6,9 @@ import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './middleware/notFound.js';
+import { apiRateLimit } from './middleware/rateLimit.js';
+import { chatRouter } from './modules/chat/chat.routes.js';
+import { conversationRouter } from './modules/conversations/conversation.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 
 /**
@@ -36,7 +39,10 @@ export function createApp() {
   );
 
   // --- Routes ---
-  app.use('/api/health', healthRouter);
+  app.use('/api/health', healthRouter); // no rate limit: hosting platforms poll this
+  app.use('/api', apiRateLimit); // every route registered below this line is rate limited
+  app.use('/api/conversations', conversationRouter);
+  app.use('/api/chat', chatRouter);
 
   // --- Fallbacks (must be last) ---
   app.use(notFound);

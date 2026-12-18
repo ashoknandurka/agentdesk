@@ -18,7 +18,12 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
 
   if (err instanceof ZodError) {
     res.status(400).json({
-      error: { code: 'VALIDATION_ERROR', message: 'Invalid request', details: z.flattenError(err) },
+      error: {
+        code: 'VALIDATION_ERROR',
+        // The first problem, in words the UI can show directly ("Message cannot be empty")
+        message: err.issues[0]?.message ?? 'Invalid request',
+        details: z.flattenError(err),
+      },
     });
     return;
   }
