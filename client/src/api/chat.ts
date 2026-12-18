@@ -3,7 +3,8 @@ import { api } from './client';
 
 export interface SendMessageResponse {
   userMessage: Message;
-  assistantMessage: Message;
+  /** null while a human support agent handles the conversation (the AI stays quiet). */
+  assistantMessage: Message | null;
   conversation: Conversation;
 }
 

@@ -64,5 +64,5 @@ export async function verifyReply(
 }
 
 /** CONDITIONAL EDGE after verifyReply: retry the agent if a correction was issued. */
-export const routeAfterVerify = (state: SupportStateType): 'supportAgent' | '__end__' =>
-  state.correction ? 'supportAgent' : '__end__';
+export const routeAfterVerify = (state: SupportStateType): 'agent' | '__end__' =>
+  state.correction ? 'agent' : '__end__';

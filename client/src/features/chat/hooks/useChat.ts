@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { respondToAction, sendMessage } from '../../../api/chat';
 import { getConversation } from '../../../api/conversations';
 import { getErrorMessage, isNotFoundError } from '../../../api/errors';
-import type { ActionDecision, UiMessage } from '../../../types/chat';
+import type { ActionDecision, ConversationStatus, UiMessage } from '../../../types/chat';
 
 type LoadStatus = 'loading' | 'ready' | 'not-found' | 'error';
 
@@ -14,6 +14,7 @@ type LoadStatus = 'loading' | 'ready' | 'not-found' | 'error';
 export function useChat(conversationId: string, onActivity: () => void) {
   const [messages, setMessages] = useState<UiMessage[]>([]);
   const [title, setTitle] = useState('');
+  const [conversationStatus, setConversationStatus] = useState<ConversationStatus>('active');
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -26,6 +27,7 @@ export function useChat(conversationId: string, onActivity: () => void) {
       .then(({ conversation, messages }) => {
         if (cancelled) return;
         setTitle(conversation.title);
+        setConversationStatus(conversation.status);
         setMessages(messages);
         setStatus('ready');
       })
@@ -64,13 +66,15 @@ export function useChat(conversationId: string, onActivity: () => void) {
           conversationId,
           text,
         );
-        // Swap the temporary bubble for the saved one, then add the reply.
+        // Swap the temporary bubble for the saved one, then add the reply (if any:
+        // while a human agent handles the chat, the assistant doesn't answer).
         setMessages((list) => [
           ...list.filter((m) => m.id !== tempId),
           userMessage,
-          assistantMessage,
+          ...(assistantMessage ? [assistantMessage] : []),
         ]);
         setTitle(conversation.title);
+        setConversationStatus(conversation.status);
         onActivity();
         return true;
       } catch (err) {
@@ -83,6 +87,24 @@ export function useChat(conversationId: string, onActivity: () => void) {
     },
     [conversationId, onActivity],
   );
+
+  /**
+   * While a human support agent handles the conversation, check for their replies every
+   * few seconds. (Simple polling; a production app might push updates with WebSockets.)
+   */
+  useEffect(() => {
+    if (conversationStatus !== 'escalated') return;
+    const timer = setInterval(() => {
+      getConversation(conversationId)
+        .then(({ conversation, messages }) => {
+          setConversationStatus(conversation.status);
+          // Keep a message that is still being sent; replace everything else.
+          setMessages((list) => [...messages, ...list.filter((m) => m.pending)]);
+        })
+        .catch(() => undefined); // try again on the next tick
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [conversationId, conversationStatus]);
 
   /**
    * Confirm or decline an action the assistant proposed (e.g. "Cancel order ORD1003?").
@@ -116,5 +138,15 @@ export function useChat(conversationId: string, onActivity: () => void) {
     [conversationId, onActivity],
   );
 
-  return { messages, title, status, loadError, sending, sendError, send, decide };
+  return {
+    messages,
+    title,
+    conversationStatus,
+    status,
+    loadError,
+    sending,
+    sendError,
+    send,
+    decide,
+  };
 }

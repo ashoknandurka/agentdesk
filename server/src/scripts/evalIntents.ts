@@ -77,6 +77,9 @@ for (const testCase of cases) {
     toolRounds: 0,
     correction: null,
     verifyAttempts: 0,
+    pendingAction: null,
+    handoffTicket: null,
+    actionResult: null,
     replyModel: 'none',
     usage: NO_USAGE,
   } satisfies SupportStateType;

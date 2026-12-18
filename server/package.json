@@ -13,12 +13,15 @@
     "eval:intents": "LOG_LEVEL=warn tsx src/scripts/evalIntents.ts",
     "seed:docs": "LOG_LEVEL=warn tsx src/scripts/seedDocuments.ts",
     "rag:search": "LOG_LEVEL=warn tsx src/scripts/ragSearch.ts",
-    "seed:demo": "LOG_LEVEL=warn tsx src/scripts/seedDemoData.ts"
+    "seed:demo": "LOG_LEVEL=warn tsx src/scripts/seedDemoData.ts",
+    "support:agent": "LOG_LEVEL=warn tsx src/scripts/supportAgent.ts",
+    "graph:trace": "LOG_LEVEL=warn tsx src/scripts/traceGraph.ts"
   },
   "dependencies": {
     "@langchain/core": "^1.5.6",
     "@langchain/google": "^0.2.22",
     "@langchain/langgraph": "^1.8.1",
+    "@langchain/langgraph-checkpoint-mongodb": "^2.0.0",
     "@langchain/textsplitters": "^1.0.2",
     "cors": "^2.8.6",
     "express": "^5.3.0",

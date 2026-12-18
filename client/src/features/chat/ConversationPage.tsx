@@ -15,10 +15,17 @@ export function ConversationPage() {
 
 function ChatWindow({ conversationId }: { conversationId: string }) {
   const { refreshConversations } = useChatContext();
-  const { messages, title, status, loadError, sending, sendError, send, decide } = useChat(
-    conversationId,
-    refreshConversations,
-  );
+  const {
+    messages,
+    title,
+    conversationStatus,
+    status,
+    loadError,
+    sending,
+    sendError,
+    send,
+    decide,
+  } = useChat(conversationId, refreshConversations);
 
   // A brand-new conversation arrives with its first message in router state
   // (see ChatLayout.startConversation). Send it once, then clear the state so a
@@ -54,7 +61,20 @@ function ChatWindow({ conversationId }: { conversationId: string }) {
         <h2 className="truncate font-medium text-slate-900">{title}</h2>
       </header>
 
-      <MessageList messages={messages} isTyping={sending} onDecide={decide} busy={sending} />
+      {conversationStatus === 'escalated' && (
+        <div className="border-b border-emerald-200 bg-emerald-50 px-6 py-2 text-sm text-emerald-800">
+          👤 A member of our support team is handling this conversation and will reply here. The
+          assistant is paused until then.
+        </div>
+      )}
+
+      <MessageList
+        messages={messages}
+        // While a human handles the chat, sending doesn't wait for an AI reply.
+        isTyping={sending && conversationStatus !== 'escalated'}
+        onDecide={decide}
+        busy={sending}
+      />
 
       <div className="border-t border-slate-200 bg-slate-50 px-4 pt-3 pb-4">
         {sendError && (

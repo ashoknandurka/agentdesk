@@ -11,6 +11,8 @@ export interface ConversationDoc {
   userId: Types.ObjectId;
   title: string;
   status: ConversationStatus;
+  /** When a human support agent took over (while status is 'escalated'). */
+  escalatedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -20,6 +22,7 @@ const conversationSchema = new Schema<ConversationDoc>(
     userId: { type: Schema.Types.ObjectId, required: true }, // ref: users (Phase 10)
     title: { type: String, required: true, trim: true, maxlength: 200 },
     status: { type: String, enum: ['active', 'escalated', 'closed'], default: 'active' },
+    escalatedAt: Date,
   },
   // Mongoose fills createdAt and keeps updatedAt current on every update.
   // __v (Mongoose's version counter) is not needed: we never edit arrays here.

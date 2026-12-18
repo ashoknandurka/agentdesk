@@ -1,3 +1,4 @@
+import { deleteAgentThread } from '../../ai/responder.js';
 import { AppError } from '../../utils/AppError.js';
 import { conversationRepository } from './conversation.repository.js';
 import type { Conversation, ConversationRecord, Message } from './conversation.types.js';
@@ -54,5 +55,7 @@ export const conversationService = {
   async remove(userId: string, conversationId: string): Promise<void> {
     const deleted = await conversationRepository.deleteOwned(conversationId, userId);
     if (!deleted) throw AppError.notFound('Conversation not found');
+    // Also delete the agent's saved state (checkpoints) for this thread.
+    await deleteAgentThread(conversationId);
   },
 };

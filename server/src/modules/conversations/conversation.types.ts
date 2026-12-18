@@ -6,7 +6,8 @@
 import type { MessageSource } from './source.types.js';
 
 export type { MessageSource };
-export type MessageRole = 'user' | 'assistant';
+/** 'agent' = a HUMAN support agent (the AI assistant is 'assistant'). */
+export type MessageRole = 'user' | 'assistant' | 'agent';
 export type ConversationStatus = 'active' | 'escalated' | 'closed';
 
 /**

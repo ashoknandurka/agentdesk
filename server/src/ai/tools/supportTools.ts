@@ -2,11 +2,12 @@ import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { PAYMENT_METHOD_LABELS, RETURN_REASONS } from '../../modules/orders/order.rules.js';
 import { orderService } from '../../modules/orders/order.service.js';
+import type { ProposedAction } from '../../modules/conversations/conversation.types.js';
 import type { Order } from '../../modules/orders/order.types.js';
 import { TICKET_CATEGORIES } from '../../modules/tickets/ticket.types.js';
 import { ticketService } from '../../modules/tickets/ticket.service.js';
 import { getCustomerProfile } from '../../modules/users/customer.service.js';
-import { getToolContext, runTool } from './toolkit.js';
+import { getToolContext, resultWithStateUpdate, runTool } from './toolkit.js';
 
 /**
  * THE AGENT'S TOOLS.
@@ -65,7 +66,7 @@ export const getOrderStatus = tool(
   (input, config) =>
     runTool('get_order_status', async () => {
       const { userId } = getToolContext(config);
-      return { data: orderForModel(await orderService.getOrder(userId, input.orderNumber)) };
+      return orderForModel(await orderService.getOrder(userId, input.orderNumber));
     }),
   {
     name: 'get_order_status',
@@ -83,7 +84,7 @@ export const checkReturnEligibility = tool(
     runTool('check_return_eligibility', async () => {
       const { userId } = getToolContext(config);
       const reason = input.reason ?? 'changed_mind';
-      return { data: await orderService.checkReturn(userId, input.orderNumber, reason) };
+      return orderService.checkReturn(userId, input.orderNumber, reason);
     }),
   {
     name: 'check_return_eligibility',
@@ -105,33 +106,36 @@ export const checkReturnEligibility = tool(
 // ------------------------------------------------------------ 3. cancellation request
 
 export const requestOrderCancellation = tool(
-  (input, config) =>
-    runTool('request_order_cancellation', async () => {
+  async (input, config) => {
+    let proposal: ProposedAction | null = null;
+    const result = await runTool('request_order_cancellation', async () => {
       const { userId } = getToolContext(config);
       const check = await orderService.checkCancellation(userId, input.orderNumber);
-      if (!check.cancellable) return { data: { ...check, cancelled: false } };
+      if (!check.cancellable) return { ...check, cancelled: false };
 
       const refund = check.refund;
       const refundText =
         refund && refund.amount > 0
           ? `Refund of ₹${refund.amount.toLocaleString('en-IN')} to your ${refund.method}. It starts as soon as you confirm and usually arrives in ${refund.timeline}.`
           : 'Nothing to refund: no payment was taken (Cash on Delivery).';
-      return {
-        data: {
-          ...check,
-          cancelled: false,
-          nextStep:
-            'NOT cancelled yet. A "Confirm cancellation" button is shown to the customer under your reply. Explain what will happen (refund details) and ask them to press the button to confirm, or "Keep order" to change their mind. Never say the order is cancelled.',
-        },
-        // Read by our code after the run (not by the model): becomes the confirm button.
-        proposedAction: {
-          type: 'cancel_order',
-          orderNumber: check.orderNumber,
-          ...(input.reason ? { reason: input.reason } : {}),
-          summary: `Cancel order ${check.orderNumber}. ${refundText}`,
-        },
+      proposal = {
+        type: 'cancel_order',
+        orderNumber: check.orderNumber,
+        ...(input.reason ? { reason: input.reason } : {}),
+        summary: `Cancel order ${check.orderNumber}. ${refundText}`,
       };
-    }),
+      return {
+        ...check,
+        cancelled: false,
+        nextStep:
+          'NOT cancelled yet. After your reply, the customer is asked to confirm with a "Confirm cancellation" button. Explain what will happen (refund details) and ask them to confirm with the button. Never say the order is cancelled.',
+      };
+    });
+    // The graph pauses for the customer's confirmation when pendingAction is set.
+    return resultWithStateUpdate(config, 'request_order_cancellation', result, {
+      pendingAction: proposal,
+    });
+  },
   {
     name: 'request_order_cancellation',
     description:
@@ -144,7 +148,6 @@ export const requestOrderCancellation = tool(
         .optional()
         .describe("The customer's reason, in their words, if given"),
     }),
-    responseFormat: 'content_and_artifact',
   },
 );
 
@@ -154,7 +157,7 @@ export const getCustomer = tool(
   (_input, config) =>
     runTool('get_customer_profile', async () => {
       const { userId } = getToolContext(config);
-      return { data: await getCustomerProfile(userId) };
+      return getCustomerProfile(userId);
     }),
   {
     name: 'get_customer_profile',
@@ -168,8 +171,9 @@ export const getCustomer = tool(
 // ------------------------------------------------------------ 5. support ticket
 
 export const createSupportTicket = tool(
-  (input, config) =>
-    runTool('create_support_ticket', async () => {
+  async (input, config) => {
+    let ticketNumber: string | null = null;
+    const result = await runTool('create_support_ticket', async () => {
       const { userId, conversationId } = getToolContext(config);
       const { ticket, created } = await ticketService.create({
         userId,
@@ -180,22 +184,24 @@ export const createSupportTicket = tool(
         description: input.description,
         createdBy: 'ai_assistant',
       });
+      ticketNumber = ticket.ticketNumber;
       return {
-        data: {
-          ticketNumber: ticket.ticketNumber,
-          status: ticket.status,
-          priority: ticket.priority,
-          alreadyExisted: !created,
-          note: created
-            ? 'Ticket created. A human support agent will follow up.'
-            : 'An open ticket for this issue already exists in this conversation; no new ticket was created.',
-        },
+        ticketNumber: ticket.ticketNumber,
+        status: ticket.status,
+        priority: ticket.priority,
+        alreadyExisted: !created,
+        note: `${created ? 'Ticket created.' : 'An open ticket for this issue already exists; no new ticket was created.'} After your reply, this chat is handed to a human support agent, who will reply here. Tell the customer that.`,
       };
-    }),
+    });
+    // The graph hands the conversation to a human when handoffTicket is set.
+    return resultWithStateUpdate(config, 'create_support_ticket', result, {
+      handoffTicket: ticketNumber,
+    });
+  },
   {
     name: 'create_support_ticket',
     description:
-      'Hand the issue to the human support team by creating a ticket. Use it when the customer asks for a human, for payment problems (double charge, missing refund), damaged/wrong items, or when you cannot solve the problem with the other tools. Collect a short description of the problem first. Never create more than one ticket for the same issue.',
+      'Hand the issue to the human support team by creating a ticket. A human agent then takes over this chat. Use it when the customer asks for a human, for payment problems (double charge, missing refund), damaged/wrong items, or when you cannot solve the problem with the other tools. Collect a short description of the problem first. Never create more than one ticket for the same issue.',
     schema: z.object({
       category: z
         .enum(TICKET_CATEGORIES)
@@ -216,15 +222,22 @@ export const createSupportTicket = tool(
         ),
       orderNumber: z.string().max(20).optional().describe('Related order number, if any'),
     }),
-    responseFormat: 'content_and_artifact',
   },
 );
 
-/** Every tool the support agent may use. */
-export const supportTools = [
-  getOrderStatus,
-  checkReturnEligibility,
-  requestOrderCancellation,
-  getCustomer,
-  createSupportTicket,
-];
+/**
+ * LEAST PRIVILEGE: each workflow only gets the tools it needs. A payment conversation
+ * can't cancel orders, even if the model gets confused or a message tries to trick it.
+ */
+export const TOOLSETS = {
+  order: [getOrderStatus, getCustomer, createSupportTicket],
+  returns: [
+    getOrderStatus,
+    getCustomer,
+    checkReturnEligibility,
+    requestOrderCancellation,
+    createSupportTicket,
+  ],
+  payment: [getOrderStatus, getCustomer, createSupportTicket],
+  escalation: [getCustomer, getOrderStatus, createSupportTicket],
+};

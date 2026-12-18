@@ -142,7 +142,7 @@ export const orderService = {
         },
         $push: { statusHistory: { status: 'cancelled', at: now, note: 'Cancelled by customer' } },
       },
-      { new: true, session },
+      { returnDocument: 'after', session },
     ).lean<OrderDoc>();
 
     if (!doc) {

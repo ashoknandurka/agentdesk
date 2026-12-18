@@ -6,6 +6,7 @@ import type {
   ConversationRecord,
   Message,
   MessageAction,
+  MessageRole,
   MessageMetadata,
   MessageSource,
   ProposedAction,
@@ -174,33 +175,77 @@ export const conversationRepository = {
   },
 
   /**
-   * Moves a pending action to its final status. The filter includes the expected current
-   * status, so two clicks (or two tabs) can't both succeed: only the first matches.
+   * Moves an action from one status to another. The filter includes the EXPECTED
+   * current status, so two clicks (or two tabs) can't both succeed: only the first
+   * matches, the second gets null.
    */
-  async settleAction(
+  async setActionStatus(
     messageId: string,
-    to: Exclude<ActionStatus, 'pending'>,
+    from: ActionStatus,
+    to: ActionStatus,
     session?: ClientSession,
   ): Promise<Message | null> {
     const doc = await MessageModel.findOneAndUpdate(
-      { _id: messageId, 'action.status': 'pending' },
+      { _id: messageId, 'action.status': from },
       { $set: { 'action.status': to } },
-      { new: true, session },
+      { returnDocument: 'after', session },
     ).lean<MessageDoc>();
     return doc ? toMessage(doc) : null;
   },
 
-  /** Adds an assistant message written by our code (no LLM), e.g. an action's outcome. */
-  async appendAssistantMessage(
-    input: { conversationId: string; content: string; metadata: MessageMetadata },
-    session?: ClientSession,
-  ): Promise<Message> {
-    const [doc] = await MessageModel.create(
-      [{ ...input, role: 'assistant', createdAt: new Date() }],
-      { session },
+  /** A new message instead of a button press: earlier proposals can no longer be confirmed. */
+  async expirePendingActions(conversationId: string): Promise<void> {
+    await MessageModel.updateMany(
+      { conversationId, 'action.status': 'pending' },
+      { $set: { 'action.status': 'expired' } },
     );
-    await ConversationModel.updateOne({ _id: input.conversationId }, {}, { session });
+  },
+
+  /** Saves one message without a reply (e.g. while a human agent handles the chat). */
+  async saveMessage(input: {
+    conversationId: string;
+    role: MessageRole;
+    content: string;
+    createdAt?: Date;
+    metadata?: MessageMetadata;
+  }): Promise<Message> {
+    const [doc] = await MessageModel.create([{ createdAt: new Date(), ...input }]);
+    await ConversationModel.updateOne({ _id: input.conversationId }, {});
     if (!doc) throw new Error('Failed to save message');
     return toMessage(doc);
+  },
+
+  /** Customer and human-agent messages since a moment (the handoff transcript). */
+  async listMessagesSince(conversationId: string, since: Date): Promise<Message[]> {
+    const docs = await MessageModel.find({
+      conversationId,
+      createdAt: { $gt: since },
+      role: { $in: ['user', 'agent'] },
+    })
+      .sort({ createdAt: 1 })
+      .lean<MessageDoc[]>();
+    return docs.map(toMessage);
+  },
+
+  /** 'escalated' = a human support agent has taken over; 'active' = the assistant answers. */
+  async setStatus(conversationId: string, status: 'active' | 'escalated'): Promise<void> {
+    await ConversationModel.updateOne(
+      { _id: conversationId },
+      status === 'escalated'
+        ? { status, escalatedAt: new Date() }
+        : { status, $unset: { escalatedAt: 1 } },
+    );
+  },
+
+  async findById(
+    conversationId: string,
+  ): Promise<(ConversationRecord & { escalatedAt?: string }) | null> {
+    const doc = await ConversationModel.findById(conversationId).lean<ConversationDoc>();
+    return doc
+      ? {
+          ...toConversation(doc),
+          ...(doc.escalatedAt ? { escalatedAt: doc.escalatedAt.toISOString() } : {}),
+        }
+      : null;
   },
 };

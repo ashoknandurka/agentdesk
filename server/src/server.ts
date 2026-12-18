@@ -1,3 +1,4 @@
+import { setupCheckpointer } from './ai/graph/checkpointer.js';
 import { ensureVectorSearchIndex } from './ai/rag/vectorIndex.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { env } from './config/env.js';
@@ -13,6 +14,9 @@ async function main() {
   await ensureVectorSearchIndex().catch((error: unknown) =>
     logger.error({ err: error }, 'Vector search index is not available'),
   );
+
+  // Indexes for the agent's saved state (LangGraph checkpoints). Required for chat.
+  await setupCheckpointer();
 
   const server = createApp().listen(env.PORT, () => {
     logger.info(`API listening on http://localhost:${env.PORT}`);

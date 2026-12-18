@@ -1,22 +1,44 @@
-import { ORDER_INTENTS } from './intents.js';
+import type { Intent } from './intents.js';
 import type { SupportStateType } from './state.js';
-
-/** The nodes that classifyIntent can route to. */
-export const ROUTES = ['retrieveDocs', 'supportAgent', 'generalReply'] as const;
-export type Route = (typeof ROUTES)[number];
+import type { WorkflowName } from './workflows.js';
 
 /**
- * CONDITIONAL EDGE: looks at the state after classification and returns the NAME of
- * the next node. A plain function, so it is easy to unit test (Phase 12).
+ * CONDITIONAL EDGES: plain functions that look at the state and return the NAME of the
+ * next node. Easy to unit test (Phase 12).
  *
- * Code picks the BRANCH (predictable); inside the support branch, the LLM picks the TOOLS.
+ * Code picks the WORKFLOW (predictable); inside a workflow, the LLM picks the TOOLS.
  */
-export function routeByIntent(state: SupportStateType): Route {
-  const intent = state.intent ?? 'GENERAL';
 
+const WORKFLOW_BY_INTENT: Partial<Record<Intent, WorkflowName>> = {
+  ORDER_STATUS: 'orderWorkflow',
+  RETURN_REQUEST: 'returnsWorkflow',
+  CANCEL_ORDER: 'returnsWorkflow',
+  PAYMENT_ISSUE: 'paymentWorkflow',
+  HUMAN_ESCALATION: 'escalationWorkflow',
+};
+
+export const INTENT_ROUTES = [
+  'retrieveDocs',
+  'generalReply',
+  'orderWorkflow',
+  'returnsWorkflow',
+  'paymentWorkflow',
+  'escalationWorkflow',
+] as const;
+export type IntentRoute = (typeof INTENT_ROUTES)[number];
+
+/** After classifyIntent. */
+export function routeByIntent(state: SupportStateType): IntentRoute {
+  const intent = state.intent ?? 'GENERAL';
   if (intent === 'FAQ') return 'retrieveDocs'; // RAG: search first, then answer
-  if (ORDER_INTENTS.has(intent) || intent === 'PAYMENT_ISSUE' || intent === 'HUMAN_ESCALATION') {
-    return 'supportAgent'; // tool-using agent
-  }
-  return 'generalReply'; // GREETING, GENERAL, UNSUPPORTED
+  return WORKFLOW_BY_INTENT[intent] ?? 'generalReply'; // GREETING, GENERAL, UNSUPPORTED
+}
+
+/** After any workflow: does a human need to act before we're done? */
+export function routeAfterWorkflow(
+  state: SupportStateType,
+): 'confirmAction' | 'humanHandoff' | '__end__' {
+  if (state.pendingAction) return 'confirmAction'; // customer must confirm
+  if (state.handoffTicket) return 'humanHandoff'; // support agent takes over
+  return '__end__';
 }

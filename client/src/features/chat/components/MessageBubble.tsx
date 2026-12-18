@@ -56,6 +56,7 @@ interface Props {
 /** One chat bubble. Customer messages on the right, assistant messages on the left. */
 export function MessageBubble({ message, onDecide, busy }: Props) {
   const isUser = message.role === 'user';
+  const isHumanAgent = message.role === 'agent';
 
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
@@ -63,9 +64,14 @@ export function MessageBubble({ message, onDecide, busy }: Props) {
         className={`max-w-[80%] rounded-2xl px-4 py-2.5 shadow-sm ${
           isUser
             ? 'rounded-br-md bg-indigo-600 text-white'
-            : 'rounded-bl-md bg-white text-slate-800 ring-1 ring-slate-200'
+            : isHumanAgent
+              ? 'rounded-bl-md bg-emerald-50 text-slate-800 ring-1 ring-emerald-200'
+              : 'rounded-bl-md bg-white text-slate-800 ring-1 ring-slate-200'
         } ${message.pending ? 'opacity-70' : ''}`}
       >
+        {isHumanAgent && (
+          <p className="mb-1 text-xs font-semibold text-emerald-700">👤 Support team</p>
+        )}
         {/* whitespace-pre-wrap keeps the customer's line breaks */}
         <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{message.content}</p>
         {message.action && (

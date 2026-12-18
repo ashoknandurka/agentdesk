@@ -5,6 +5,7 @@ import { createStructuredModel } from '../../llm/chatModel.js';
 import { usageOf } from '../../llm/usage.js';
 import { INTENT_CLASSIFIER_PROMPT } from '../../prompts/intentClassifier.js';
 import { INTENTS } from '../intents.js';
+import { dialogue } from '../messages.js';
 import type { SupportStateType, SupportStateUpdate } from '../state.js';
 
 /** The shape the LLM must answer with (structured output). */
@@ -38,10 +39,12 @@ function normalizeOrderId(value: string | null): string | null {
 
 /** Shows the conversation to the classifier as a clearly delimited transcript. */
 function toTranscript(messages: BaseMessage[]): string {
-  const lines = messages.slice(-CONTEXT_MESSAGES).map((m) => {
-    const speaker = m.type === 'human' ? 'Customer' : 'Assistant';
-    return `${speaker}: ${m.text}`;
-  });
+  const lines = dialogue(messages)
+    .slice(-CONTEXT_MESSAGES)
+    .map((m) => {
+      const speaker = m.type === 'human' ? 'Customer' : 'Assistant';
+      return `${speaker}: ${m.text}`;
+    });
   return `<conversation>\n${lines.join('\n')}\n</conversation>`;
 }
 

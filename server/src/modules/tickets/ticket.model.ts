@@ -63,7 +63,7 @@ export async function nextTicketNumber(): Promise<string> {
   const counter = await CounterModel.findOneAndUpdate(
     { _id: 'ticketNumber' },
     { $inc: { seq: 1 } },
-    { upsert: true, new: true },
+    { upsert: true, returnDocument: 'after' },
   ).lean();
   return `TKT-${100_000 + (counter?.seq ?? 0)}`;
 }

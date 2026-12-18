@@ -22,7 +22,7 @@ export interface MessageDoc {
 const messageSchema = new Schema<MessageDoc>(
   {
     conversationId: { type: Schema.Types.ObjectId, ref: 'Conversation', required: true },
-    role: { type: String, enum: ['user', 'assistant'], required: true },
+    role: { type: String, enum: ['user', 'assistant', 'agent'], required: true },
     content: { type: String, required: true, maxlength: 20_000 },
     // Only on assistant messages: which model answered, how fast, tokens, detected intent.
     metadata: {

@@ -1,7 +1,8 @@
+import { ToolMessage } from '@langchain/core/messages';
 import type { ToolRunnableConfig } from '@langchain/core/tools';
+import { Command } from '@langchain/langgraph';
 import { z, ZodError } from 'zod';
 import { logger } from '../../config/logger.js';
-import type { ProposedAction } from '../../modules/conversations/conversation.types.js';
 import { AppError } from '../../utils/AppError.js';
 import { objectIdSchema } from '../../utils/ids.js';
 
@@ -35,17 +36,12 @@ export function getToolContext(config: ToolRunnableConfig): ToolContext {
  */
 export interface ToolArtifact {
   ok: boolean;
-  proposedAction?: ProposedAction;
 }
 export type ToolResult = [content: string, artifact: ToolArtifact];
 
-export async function runTool(
-  name: string,
-  body: () => Promise<{ data: unknown; proposedAction?: ProposedAction }>,
-): Promise<ToolResult> {
+export async function runTool(name: string, body: () => Promise<unknown>): Promise<ToolResult> {
   try {
-    const { data, proposedAction } = await body();
-    return [JSON.stringify(data), { ok: true, ...(proposedAction ? { proposedAction } : {}) }];
+    return [JSON.stringify(await body()), { ok: true }];
   } catch (error) {
     if (error instanceof AppError && error.statusCode < 500) {
       return [JSON.stringify({ error: error.message }), { ok: false }];
@@ -64,4 +60,26 @@ export async function runTool(
       { ok: false },
     ];
   }
+}
+
+/**
+ * For tools that must also CHANGE THE GRAPH STATE (not just answer the model):
+ * returns a Command that writes `update` into the state together with the usual
+ * ToolMessage. Used to flag "this needs the customer's confirmation" or "hand this
+ * conversation to a human"; nodes after the agent act on those flags.
+ */
+export function resultWithStateUpdate(
+  config: ToolRunnableConfig,
+  name: string,
+  [content, artifact]: ToolResult,
+  update: Record<string, unknown>,
+): Command {
+  const toolCallId = config.toolCall?.id;
+  if (!toolCallId) throw new Error(`${name} was called outside of a tool call`);
+  return new Command({
+    update: {
+      ...(artifact.ok ? update : {}),
+      messages: [new ToolMessage({ content, artifact, tool_call_id: toolCallId, name })],
+    },
+  });
 }

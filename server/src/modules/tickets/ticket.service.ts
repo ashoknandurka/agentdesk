@@ -1,4 +1,3 @@
-import { ConversationModel } from '../conversations/conversation.model.js';
 import { getOwnedConversation } from '../conversations/conversation.service.js';
 import { orderService } from '../orders/order.service.js';
 import { nextTicketNumber, TicketModel, type TicketDoc } from './ticket.model.js';
@@ -8,6 +7,7 @@ import {
   type TicketCategory,
   type TicketCreator,
   type TicketPriority,
+  type TicketStatus,
 } from './ticket.types.js';
 
 function toTicket(doc: TicketDoc): SupportTicket {
@@ -87,10 +87,6 @@ export const ticketService = {
       createdBy: input.createdBy,
     });
 
-    // The conversation now needs a human: the dashboard (Phase 11) lists these.
-    if (input.conversationId) {
-      await ConversationModel.updateOne({ _id: input.conversationId }, { status: 'escalated' });
-    }
     return { ticket: toTicket(doc.toObject()), created: true };
   },
 
@@ -104,5 +100,14 @@ export const ticketService = {
 
   async countOpen(userId: string): Promise<number> {
     return TicketModel.countDocuments({ userId, status: { $in: OPEN_TICKET_STATUSES } });
+  },
+
+  async findByNumber(ticketNumber: string): Promise<(SupportTicket & { userId: string }) | null> {
+    const doc = await TicketModel.findOne({ ticketNumber }).lean<TicketDoc>();
+    return doc ? { ...toTicket(doc), userId: doc.userId.toString() } : null;
+  },
+
+  async setStatus(ticketNumber: string, status: TicketStatus): Promise<void> {
+    await TicketModel.updateOne({ ticketNumber }, { status });
   },
 };

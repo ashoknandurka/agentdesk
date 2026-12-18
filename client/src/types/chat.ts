@@ -2,7 +2,8 @@
  * The shapes the API sends us (the "API contract").
  * They mirror server/src/modules/conversations/conversation.types.ts.
  */
-export type MessageRole = 'user' | 'assistant';
+/** 'agent' = a human support agent; 'assistant' = the AI. */
+export type MessageRole = 'user' | 'assistant' | 'agent';
 export type ConversationStatus = 'active' | 'escalated' | 'closed';
 
 /** A policy document (page) an assistant answer was based on. */

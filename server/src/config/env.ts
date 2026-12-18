@@ -62,6 +62,8 @@ const envSchema = z.object({
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
   // How many previous messages we send to the model on each turn (short-term memory).
   CHAT_HISTORY_LIMIT: z.coerce.number().int().min(2).max(100).default(20),
+  // LangGraph checkpoints (saved agent state per conversation) expire after this much inactivity.
+  CHECKPOINT_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 
   // ---------- RAG: embeddings + knowledge base ----------
   VOYAGE_API_KEY: z.string().min(1, 'is required: create a key at https://dashboard.voyageai.com'),
