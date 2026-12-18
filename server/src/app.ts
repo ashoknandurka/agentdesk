@@ -11,6 +11,8 @@ import { chatRouter } from './modules/chat/chat.routes.js';
 import { conversationRouter } from './modules/conversations/conversation.routes.js';
 import { documentRouter } from './modules/documents/document.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
+import { orderRouter } from './modules/orders/order.routes.js';
+import { ticketRouter } from './modules/tickets/ticket.routes.js';
 
 /**
  * Builds the Express app WITHOUT starting it.
@@ -45,6 +47,8 @@ export function createApp() {
   app.use('/api/conversations', conversationRouter);
   app.use('/api/chat', chatRouter);
   app.use('/api/documents', documentRouter);
+  app.use('/api/orders', orderRouter);
+  app.use('/api/tickets', ticketRouter);
 
   // --- Fallbacks (must be last) ---
   app.use(notFound);

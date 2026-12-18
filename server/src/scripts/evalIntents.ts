@@ -74,6 +74,9 @@ for (const testCase of cases) {
     searchQuery: null,
     retrievedChunks: [],
     retrievalFailed: false,
+    toolRounds: 0,
+    correction: null,
+    verifyAttempts: 0,
     replyModel: 'none',
     usage: NO_USAGE,
   } satisfies SupportStateType;

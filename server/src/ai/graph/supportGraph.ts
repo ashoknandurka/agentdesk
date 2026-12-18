@@ -1,16 +1,19 @@
 import { END, START, StateGraph } from '@langchain/langgraph';
 import { ROUTES, routeByIntent } from './edges.js';
 import { classifyIntent } from './nodes/classifyIntent.js';
-import { escalation, faqAnswer, generalReply, orderSupport } from './nodes/replyNodes.js';
+import { faqAnswer, generalReply } from './nodes/replyNodes.js';
 import { retrieveDocs } from './nodes/retrieveDocs.js';
+import { routeAfterVerify, verifyReply } from './nodes/verifyReply.js';
+import { agentGaveUp, routeAfterAgent, supportAgent, toolsNode } from './nodes/supportAgent.js';
 import { SupportState } from './state.js';
 
 /**
  * Wires the nodes together. This file only describes the SHAPE of the workflow;
  * the work itself happens in the node functions.
  *
- *   START → classifyIntent → (routeByIntent) → one reply node → END
- *   (the FAQ branch first searches the knowledge base: retrieveDocs → faqAnswer)
+ *   START → classifyIntent ─┬─ FAQ ───────────────► retrieveDocs → faqAnswer → END
+ *                           ├─ orders / payment / human ─► supportAgent ⇄ tools → verifyReply → END
+ *                           └─ everything else ──────► generalReply → END
  */
 function buildSupportGraph() {
   return (
@@ -18,8 +21,10 @@ function buildSupportGraph() {
       .addNode('classifyIntent', classifyIntent)
       .addNode('retrieveDocs', retrieveDocs)
       .addNode('faqAnswer', faqAnswer)
-      .addNode('orderSupport', orderSupport)
-      .addNode('escalation', escalation)
+      .addNode('supportAgent', supportAgent)
+      .addNode('tools', toolsNode)
+      .addNode('agentGaveUp', agentGaveUp)
+      .addNode('verifyReply', verifyReply)
       .addNode('generalReply', generalReply)
 
       .addEdge(START, 'classifyIntent')
@@ -27,8 +32,11 @@ function buildSupportGraph() {
       .addConditionalEdges('classifyIntent', routeByIntent, [...ROUTES])
       .addEdge('retrieveDocs', 'faqAnswer')
       .addEdge('faqAnswer', END)
-      .addEdge('orderSupport', END)
-      .addEdge('escalation', END)
+      // The agent loop: after tools run, go back to the agent with their results.
+      .addConditionalEdges('supportAgent', routeAfterAgent, ['tools', 'agentGaveUp', 'verifyReply'])
+      .addConditionalEdges('verifyReply', routeAfterVerify, ['supportAgent', END])
+      .addEdge('tools', 'supportAgent')
+      .addEdge('agentGaveUp', END)
       .addEdge('generalReply', END)
 
       // compile() checks the wiring (e.g. no node without a way out) and returns a runnable.

@@ -1,4 +1,5 @@
 import { ChatGoogle } from '@langchain/google/node';
+import type { BindToolsInput } from '@langchain/core/language_models/chat_models';
 import type { Runnable } from '@langchain/core/runnables';
 import type { z } from 'zod';
 import { env } from '../../config/env.js';
@@ -57,4 +58,13 @@ export function createStructuredModel<T extends z.ZodType>(schema: T, name: stri
   return withFallbacks((model) =>
     createGemini(model).withStructuredOutput(schema, { name, includeRaw: true }),
   );
+}
+
+/**
+ * For TOOL CALLING: the model receives the tools' names, descriptions and input schemas,
+ * and may answer with `tool_calls` (requests to run a tool) instead of, or before, text.
+ * Create it once and reuse it.
+ */
+export function createToolCallingModel(tools: BindToolsInput[]) {
+  return withFallbacks((model) => createGemini(model).bindTools(tools));
 }

@@ -1,5 +1,11 @@
 import { model, Schema, type Types } from 'mongoose';
-import type { MessageMetadata, MessageRole, MessageSource } from './conversation.types.js';
+import type {
+  MessageAction,
+  MessageMetadata,
+  MessageRole,
+  MessageSource,
+  ToolCallRecord,
+} from './conversation.types.js';
 
 /** MongoDB collection: `messages`. One document per chat message. */
 export interface MessageDoc {
@@ -9,6 +15,7 @@ export interface MessageDoc {
   content: string;
   metadata?: MessageMetadata;
   sources?: MessageSource[];
+  action?: MessageAction;
   createdAt: Date;
 }
 
@@ -28,6 +35,15 @@ const messageSchema = new Schema<MessageDoc>(
           llmCalls: Number,
           intent: String,
           orderId: String,
+          toolCalls: {
+            type: [
+              new Schema<ToolCallRecord>(
+                { name: { type: String, required: true }, ok: { type: Boolean, required: true } },
+                { _id: false },
+              ),
+            ],
+            default: undefined,
+          },
         },
         { _id: false },
       ),
@@ -48,7 +64,26 @@ const messageSchema = new Schema<MessageDoc>(
       ],
       default: undefined,
     },
-    // Messages never change, so only createdAt. Set explicitly by the repository so the
+    // Only on replies that propose an action. The one field that changes after saving:
+    // action.status moves from 'pending' to confirmed/declined/failed/expired.
+    action: {
+      type: new Schema<MessageAction>(
+        {
+          type: { type: String, enum: ['cancel_order'], required: true },
+          orderNumber: { type: String, required: true },
+          reason: { type: String, maxlength: 500 },
+          summary: { type: String, required: true },
+          status: {
+            type: String,
+            enum: ['pending', 'confirmed', 'declined', 'failed', 'expired'],
+            required: true,
+          },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
+    // Message text never changes, so only createdAt. Set explicitly by the repository so the
     // customer's message keeps the time it was received, not the time it was saved.
     createdAt: { type: Date, required: true, immutable: true },
   },

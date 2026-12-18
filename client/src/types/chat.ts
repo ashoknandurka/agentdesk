@@ -13,6 +13,19 @@ export interface Source {
   page?: number;
 }
 
+/**
+ * An action the assistant proposed but did NOT perform (e.g. cancel an order).
+ * The customer confirms or declines with a button; the backend then acts.
+ */
+export type ActionStatus = 'pending' | 'confirmed' | 'declined' | 'failed' | 'expired';
+export interface MessageAction {
+  type: 'cancel_order';
+  orderNumber: string;
+  summary: string;
+  status: ActionStatus;
+}
+export type ActionDecision = 'confirm' | 'decline';
+
 export interface Message {
   id: string;
   conversationId: string;
@@ -22,6 +35,10 @@ export interface Message {
   intent?: string;
   /** Assistant messages: policy documents the answer came from. */
   sources?: Source[];
+  /** Assistant messages: an action waiting for the customer's confirmation. */
+  action?: MessageAction;
+  /** Assistant messages: tools the agent used (we display them in development only). */
+  toolsUsed?: string[];
   createdAt: string;
 }
 

@@ -39,7 +39,10 @@ export async function sendMessage(
     conversationId,
     env.CHAT_HISTORY_LIMIT - 1,
   );
-  const reply = await generateReply([...history, { role: 'user', content: text }]);
+  const reply = await generateReply([...history, { role: 'user', content: text }], {
+    userId,
+    conversationId,
+  });
 
   const { userMessage, assistantMessage } = await conversationRepository.saveTurn({
     conversationId,
@@ -48,6 +51,7 @@ export async function sendMessage(
     assistantText: reply.text,
     assistantMetadata: reply.metadata,
     assistantSources: reply.sources,
+    assistantAction: reply.proposedAction,
     newTitle: conversation.title === DEFAULT_TITLE ? titleFrom(text) : undefined,
   });
 

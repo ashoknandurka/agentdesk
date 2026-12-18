@@ -15,7 +15,7 @@ export function ConversationPage() {
 
 function ChatWindow({ conversationId }: { conversationId: string }) {
   const { refreshConversations } = useChatContext();
-  const { messages, title, status, loadError, sending, sendError, send } = useChat(
+  const { messages, title, status, loadError, sending, sendError, send, decide } = useChat(
     conversationId,
     refreshConversations,
   );
@@ -54,7 +54,7 @@ function ChatWindow({ conversationId }: { conversationId: string }) {
         <h2 className="truncate font-medium text-slate-900">{title}</h2>
       </header>
 
-      <MessageList messages={messages} isTyping={sending} />
+      <MessageList messages={messages} isTyping={sending} onDecide={decide} busy={sending} />
 
       <div className="border-t border-slate-200 bg-slate-50 px-4 pt-3 pb-4">
         {sendError && (

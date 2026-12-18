@@ -1,10 +1,14 @@
 import mongoose from 'mongoose';
 import { ConversationModel, type ConversationDoc } from './conversation.model.js';
+import type { ClientSession } from 'mongoose';
 import type {
+  ActionStatus,
   ConversationRecord,
   Message,
+  MessageAction,
   MessageMetadata,
   MessageSource,
+  ProposedAction,
 } from './conversation.types.js';
 import { MessageModel, type MessageDoc } from './message.model.js';
 
@@ -46,6 +50,20 @@ function toMessage(doc: MessageDoc): Message {
             ...(page ? { page } : {}),
           })),
         }
+      : {}),
+    ...(doc.action
+      ? {
+          action: {
+            type: doc.action.type,
+            orderNumber: doc.action.orderNumber,
+            summary: doc.action.summary,
+            status: doc.action.status,
+            ...(doc.action.reason ? { reason: doc.action.reason } : {}),
+          },
+        }
+      : {}),
+    ...(doc.metadata?.toolCalls?.length
+      ? { toolsUsed: doc.metadata.toolCalls.map((call) => call.name) }
       : {}),
     createdAt: doc.createdAt.toISOString(),
   };
@@ -110,6 +128,7 @@ export const conversationRepository = {
     assistantText: string;
     assistantMetadata: MessageMetadata;
     assistantSources?: MessageSource[];
+    assistantAction?: ProposedAction;
     newTitle?: string;
   }): Promise<{ userMessage: Message; assistantMessage: Message }> {
     return mongoose.connection.transaction(async (session) => {
@@ -127,6 +146,9 @@ export const conversationRepository = {
             content: turn.assistantText,
             metadata: turn.assistantMetadata,
             sources: turn.assistantSources?.length ? turn.assistantSources : undefined,
+            action: turn.assistantAction
+              ? ({ ...turn.assistantAction, status: 'pending' } satisfies MessageAction)
+              : undefined,
             createdAt: new Date(),
           },
         ],
@@ -143,5 +165,42 @@ export const conversationRepository = {
       if (!userDoc || !assistantDoc) throw new Error('Failed to save chat turn');
       return { userMessage: toMessage(userDoc), assistantMessage: toMessage(assistantDoc) };
     });
+  },
+
+  /** One message of this conversation (with its action), or null. */
+  async findMessage(conversationId: string, messageId: string) {
+    const doc = await MessageModel.findOne({ _id: messageId, conversationId }).lean<MessageDoc>();
+    return doc ? { message: toMessage(doc), createdAt: doc.createdAt } : null;
+  },
+
+  /**
+   * Moves a pending action to its final status. The filter includes the expected current
+   * status, so two clicks (or two tabs) can't both succeed: only the first matches.
+   */
+  async settleAction(
+    messageId: string,
+    to: Exclude<ActionStatus, 'pending'>,
+    session?: ClientSession,
+  ): Promise<Message | null> {
+    const doc = await MessageModel.findOneAndUpdate(
+      { _id: messageId, 'action.status': 'pending' },
+      { $set: { 'action.status': to } },
+      { new: true, session },
+    ).lean<MessageDoc>();
+    return doc ? toMessage(doc) : null;
+  },
+
+  /** Adds an assistant message written by our code (no LLM), e.g. an action's outcome. */
+  async appendAssistantMessage(
+    input: { conversationId: string; content: string; metadata: MessageMetadata },
+    session?: ClientSession,
+  ): Promise<Message> {
+    const [doc] = await MessageModel.create(
+      [{ ...input, role: 'assistant', createdAt: new Date() }],
+      { session },
+    );
+    await ConversationModel.updateOne({ _id: input.conversationId }, {}, { session });
+    if (!doc) throw new Error('Failed to save message');
+    return toMessage(doc);
   },
 };

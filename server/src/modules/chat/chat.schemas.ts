@@ -10,3 +10,8 @@ export const sendMessageSchema = z.object({
     .min(1, 'Message cannot be empty')
     .max(MAX_MESSAGE_LENGTH, `Message must be at most ${MAX_MESSAGE_LENGTH} characters`),
 });
+
+/** The customer's answer to an action the assistant proposed (e.g. cancel an order). */
+export const actionDecisionSchema = z.object({
+  decision: z.enum(['confirm', 'decline']),
+});

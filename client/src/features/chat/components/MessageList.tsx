@@ -1,15 +1,18 @@
 import { useEffect, useRef } from 'react';
-import type { UiMessage } from '../../../types/chat';
+import type { ActionDecision, UiMessage } from '../../../types/chat';
 import { MessageBubble } from './MessageBubble';
 import { TypingIndicator } from './TypingIndicator';
 
 interface Props {
   messages: UiMessage[];
   isTyping: boolean;
+  onDecide: (messageId: string, decision: ActionDecision) => void;
+  /** True while a request is running: action buttons are disabled. */
+  busy: boolean;
 }
 
 /** The scrollable message history. Scrolls to the newest message automatically. */
-export function MessageList({ messages, isTyping }: Props) {
+export function MessageList({ messages, isTyping, onDecide, busy }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -23,7 +26,7 @@ export function MessageList({ messages, isTyping }: Props) {
           <p className="py-10 text-center text-sm text-slate-400">No messages yet. Say hello!</p>
         )}
         {messages.map((message) => (
-          <MessageBubble key={message.id} message={message} />
+          <MessageBubble key={message.id} message={message} onDecide={onDecide} busy={busy} />
         ))}
         {isTyping && <TypingIndicator />}
         <div ref={bottomRef} />

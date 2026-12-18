@@ -12,7 +12,8 @@
     "graph:draw": "tsx src/scripts/drawGraph.ts",
     "eval:intents": "LOG_LEVEL=warn tsx src/scripts/evalIntents.ts",
     "seed:docs": "LOG_LEVEL=warn tsx src/scripts/seedDocuments.ts",
-    "rag:search": "LOG_LEVEL=warn tsx src/scripts/ragSearch.ts"
+    "rag:search": "LOG_LEVEL=warn tsx src/scripts/ragSearch.ts",
+    "seed:demo": "LOG_LEVEL=warn tsx src/scripts/seedDemoData.ts"
   },
   "dependencies": {
     "@langchain/core": "^1.5.6",

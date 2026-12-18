@@ -1,13 +1,16 @@
-import { AIMessage, HumanMessage, type BaseMessage } from '@langchain/core/messages';
+import { AIMessage, HumanMessage, ToolMessage, type BaseMessage } from '@langchain/core/messages';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import type {
   MessageMetadata,
   MessageRole,
   MessageSource,
+  ProposedAction,
+  ToolCallRecord,
 } from '../modules/conversations/conversation.types.js';
 import { AppError } from '../utils/AppError.js';
 import { getSupportGraph } from './graph/supportGraph.js';
+import type { ToolArtifact } from './tools/toolkit.js';
 
 /** The minimum the agent needs from each previous message. */
 export interface ChatTurn {
@@ -20,6 +23,30 @@ export interface GeneratedReply {
   metadata: MessageMetadata;
   /** Knowledge-base passages the answer was based on (empty if none). */
   sources: MessageSource[];
+  /** An action the customer must confirm (e.g. cancel an order), if the agent proposed one. */
+  proposedAction?: ProposedAction;
+}
+
+/** Who is asking. Comes from the server (auth), never from the model. */
+export interface ReplyContext {
+  userId: string;
+  conversationId: string;
+}
+
+/** What the tools did during this run, read from the ToolMessages the graph added. */
+function summarizeToolRun(messages: BaseMessage[]) {
+  const toolCalls: ToolCallRecord[] = [];
+  let proposedAction: ProposedAction | undefined;
+  for (const message of messages) {
+    if (!ToolMessage.isInstance(message)) continue;
+    const artifact = message.artifact as ToolArtifact | undefined;
+    toolCalls.push({
+      name: message.name ?? 'unknown',
+      ok: artifact?.ok ?? message.status !== 'error',
+    });
+    if (artifact?.proposedAction) proposedAction = artifact.proposedAction; // the latest wins
+  }
+  return { toolCalls, proposedAction };
 }
 
 /** One source per document page, in relevance order, at most 3. */
@@ -55,11 +82,21 @@ export function toGraphMessages(history: ChatTurn[]): BaseMessage[] {
  * The rest of the app only sees text + metadata: it doesn't know (or care) that a graph,
  * several nodes, and several LLM calls were involved.
  */
-export async function generateReply(history: ChatTurn[]): Promise<GeneratedReply> {
+export async function generateReply(
+  history: ChatTurn[],
+  context: ReplyContext,
+): Promise<GeneratedReply> {
   const startedAt = Date.now();
 
   try {
-    const result = await getSupportGraph().invoke({ messages: toGraphMessages(history) });
+    const input = toGraphMessages(history);
+    // `configurable` is how tools learn who the customer is (see ai/tools/toolkit.ts).
+    // recursionLimit caps the total number of node runs: a second loop guard.
+    const result = await getSupportGraph().invoke(
+      { messages: input },
+      { configurable: { ...context }, recursionLimit: 20 },
+    );
+    const { toolCalls, proposedAction } = summarizeToolRun(result.messages.slice(input.length));
 
     const reply = result.messages.at(-1);
     if (!reply || reply.type !== 'ai' || !reply.text.trim()) {
@@ -74,12 +111,18 @@ export async function generateReply(history: ChatTurn[]): Promise<GeneratedReply
       llmCalls: result.usage.calls,
       intent: result.intent ?? undefined,
       orderId: result.orderId ?? undefined,
+      ...(toolCalls.length ? { toolCalls } : {}),
     };
     logger.info(metadata, 'Agent reply generated');
 
     // Only show sources when the model actually wrote an answer from them.
     const sources = result.replyModel !== 'none' ? toSources(result.retrievedChunks) : [];
-    return { text: reply.text.trim(), metadata, sources };
+    return {
+      text: reply.text.trim(),
+      metadata,
+      sources,
+      ...(proposedAction ? { proposedAction } : {}),
+    };
   } catch (error) {
     logger.error({ err: error, latencyMs: Date.now() - startedAt }, 'Agent run failed');
     throw AppError.serviceUnavailable(

@@ -9,6 +9,27 @@ export type { MessageSource };
 export type MessageRole = 'user' | 'assistant';
 export type ConversationStatus = 'active' | 'escalated' | 'closed';
 
+/**
+ * An action the assistant PROPOSED but must not perform itself (e.g. cancelling an order).
+ * The customer confirms or declines it with a button; only then does the backend act.
+ */
+export type ActionStatus = 'pending' | 'confirmed' | 'declined' | 'failed' | 'expired';
+export interface MessageAction {
+  type: 'cancel_order';
+  orderNumber: string;
+  reason?: string;
+  /** What will happen, shown next to the buttons (written by our code, not the LLM). */
+  summary: string;
+  status: ActionStatus;
+}
+export type ProposedAction = Omit<MessageAction, 'status'>;
+
+/** One tool call made while producing a reply. */
+export interface ToolCallRecord {
+  name: string;
+  ok: boolean;
+}
+
 /** Sent to the frontend. */
 export interface Message {
   id: string;
@@ -19,6 +40,10 @@ export interface Message {
   intent?: string;
   /** Assistant messages: knowledge-base passages the answer was based on. */
   sources?: MessageSource[];
+  /** Assistant messages: an action waiting for (or after) the customer's confirmation. */
+  action?: MessageAction;
+  /** Assistant messages: names of the tools the agent used (shown in development builds). */
+  toolsUsed?: string[];
   createdAt: string; // ISO date string: JSON has no Date type
 }
 
@@ -33,6 +58,7 @@ export interface MessageMetadata {
   llmCalls?: number;
   intent?: string;
   orderId?: string;
+  toolCalls?: ToolCallRecord[];
 }
 
 /** Sent to the frontend. */

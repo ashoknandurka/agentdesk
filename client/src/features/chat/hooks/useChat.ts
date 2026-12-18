@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { sendMessage } from '../../../api/chat';
+import { respondToAction, sendMessage } from '../../../api/chat';
 import { getConversation } from '../../../api/conversations';
 import { getErrorMessage, isNotFoundError } from '../../../api/errors';
-import type { UiMessage } from '../../../types/chat';
+import type { ActionDecision, UiMessage } from '../../../types/chat';
 
 type LoadStatus = 'loading' | 'ready' | 'not-found' | 'error';
 
@@ -84,5 +84,37 @@ export function useChat(conversationId: string, onActivity: () => void) {
     [conversationId, onActivity],
   );
 
-  return { messages, title, status, loadError, sending, sendError, send };
+  /**
+   * Confirm or decline an action the assistant proposed (e.g. "Cancel order ORD1003?").
+   * Nothing is optimistic here: the UI shows the outcome only after the backend did it.
+   */
+  const decide = useCallback(
+    async (messageId: string, decision: ActionDecision) => {
+      setSending(true);
+      setSendError(null);
+      try {
+        const { actionMessage, assistantMessage } = await respondToAction(
+          conversationId,
+          messageId,
+          decision,
+        );
+        setMessages((list) => [
+          ...list.map((m) => (m.id === actionMessage.id ? actionMessage : m)),
+          assistantMessage,
+        ]);
+        onActivity();
+      } catch (err) {
+        setSendError(getErrorMessage(err));
+        // The action may have expired or been handled in another tab: reload the truth.
+        getConversation(conversationId)
+          .then(({ messages }) => setMessages(messages))
+          .catch(() => undefined);
+      } finally {
+        setSending(false);
+      }
+    },
+    [conversationId, onActivity],
+  );
+
+  return { messages, title, status, loadError, sending, sendError, send, decide };
 }

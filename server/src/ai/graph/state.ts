@@ -39,6 +39,12 @@ export const SupportState = new StateSchema({
   /** True if the knowledge base could not be searched (e.g. embedding API down). */
   retrievalFailed: z.boolean().default(false),
 
+  /** How many times the agent has asked for tools in this run (a loop guard). */
+  toolRounds: z.number().default(0),
+  /** Set by verifyReply when the agent's draft made an unsupported claim (fed back once). */
+  correction: z.string().nullable().default(null),
+  verifyAttempts: z.number().default(0),
+
   /** Which model wrote the reply ('none' when a node answered without the LLM). */
   replyModel: z.string().default('none'),
 
