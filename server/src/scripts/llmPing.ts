@@ -10,7 +10,7 @@ import { runAgentTurn } from '../ai/responder.js';
 import { connectDB, disconnectDB } from '../config/db.js';
 import { env } from '../config/env.js';
 import { conversationService } from '../modules/conversations/conversation.service.js';
-import { DEMO_USER_ID } from '../utils/currentUser.js';
+import { DEMO_CUSTOMER_ID as DEMO_USER_ID } from './demoAccounts.js';
 
 const question = process.argv[2] ?? 'Hi! What can you help me with?';
 

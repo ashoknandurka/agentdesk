@@ -1,16 +1,17 @@
 import type { Request } from 'express';
+import type { PublicUser } from '../modules/users/user.model.js';
+import { AppError } from './AppError.js';
 
 /**
- * TEMPORARY (until Phase 10 adds real login).
+ * The logged-in user, set by the `authenticate` middleware from the verified session
+ * cookie. The user id ALWAYS comes from here, never from the request body or URL:
+ * that is what stops one customer from reading another's data by changing an id.
  *
- * Every service already takes a `userId` and checks ownership, so the security
- * pattern is in place from day one. Today everyone is the same demo customer; in
- * Phase 10 this function will return the id from the verified JWT (`req.user.id`).
- * The rule stays the same: the user id always comes from the server, never from the
- * request body or URL.
+ * Use it in routes behind `requireAuth`; elsewhere it throws 401.
  */
-export const DEMO_USER_ID = '000000000000000000000001';
-
-export function getCurrentUserId(_req: Request): string {
-  return DEMO_USER_ID;
+export function currentUser(req: Request): PublicUser {
+  if (!req.user) throw new AppError(401, 'UNAUTHENTICATED', 'Please log in to continue');
+  return req.user;
 }
+
+export const getCurrentUserId = (req: Request): string => currentUser(req).id;

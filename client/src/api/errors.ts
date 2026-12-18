@@ -17,3 +17,6 @@ export function getErrorMessage(error: unknown): string {
 
 export const isNotFoundError = (error: unknown) =>
   isAxiosError(error) && error.response?.status === 404;
+
+export const isUnauthorizedError = (error: unknown) =>
+  isAxiosError(error) && error.response?.status === 401;

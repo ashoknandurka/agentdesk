@@ -1,6 +1,7 @@
-import { NavLink } from 'react-router';
+import { NavLink, useNavigate } from 'react-router';
 import type { Conversation } from '../../../types/chat';
 import { formatShortDate } from '../../../utils/formatTime';
+import { useAuth } from '../../auth/authContext';
 import { ApiStatus } from '../../system/ApiStatus';
 
 interface Props {
@@ -13,6 +14,15 @@ interface Props {
 
 /** Left panel: "New chat" button and the list of previous conversations. */
 export function ConversationSidebar({ conversations, loading, error, onNewChat, onDelete }: Props) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  // A deliberate logout goes to a CLEAN login page. (Only an expired session should
+  // remember the current page, so the same person can continue after logging in.)
+  async function handleLogout() {
+    await navigate('/login', { replace: true });
+    await logout();
+  }
   return (
     <aside className="hidden w-72 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
       <div className="flex items-center justify-between px-4 py-4">
@@ -55,14 +65,33 @@ export function ConversationSidebar({ conversations, loading, error, onNewChat, 
       </nav>
 
       <div className="space-y-2 border-t border-slate-200 px-4 py-3">
-        <NavLink
-          to="/knowledge-base"
-          className={({ isActive }) =>
-            `block rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-indigo-50 text-indigo-900' : 'text-slate-700 hover:bg-slate-100'}`
-          }
-        >
-          📚 Knowledge base
-        </NavLink>
+        {user && (
+          <div className="flex items-center justify-between gap-2 px-3 py-1">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-slate-800">{user.name}</p>
+              <p className="truncate text-xs text-slate-400">
+                {user.email}
+                {user.role !== 'customer' && ` · ${user.role}`}
+              </p>
+            </div>
+            <button
+              onClick={() => void handleLogout()}
+              className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+            >
+              Log out
+            </button>
+          </div>
+        )}
+        {user?.role === 'admin' && (
+          <NavLink
+            to="/knowledge-base"
+            className={({ isActive }) =>
+              `block rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-indigo-50 text-indigo-900' : 'text-slate-700 hover:bg-slate-100'}`
+            }
+          >
+            📚 Knowledge base
+          </NavLink>
+        )}
         <ApiStatus />
       </div>
     </aside>

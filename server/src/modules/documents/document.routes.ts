@@ -15,7 +15,7 @@ const upload = multer({
 
 export const documentRouter = Router();
 
-// TODO(Phase 10): restrict these routes to admin / support-agent roles.
+// Mounted behind requireRole('admin') in app.ts.
 documentRouter.get('/', listDocuments);
 documentRouter.post('/upload', uploadRateLimit, upload.single('file'), uploadDocument);
 documentRouter.delete('/:id', deleteDocument);

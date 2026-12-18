@@ -13,7 +13,7 @@ import { setupCheckpointer } from '../ai/graph/checkpointer.js';
 import { getSupportGraph } from '../ai/graph/supportGraph.js';
 import { connectDB, disconnectDB } from '../config/db.js';
 import { conversationService } from '../modules/conversations/conversation.service.js';
-import { DEMO_USER_ID } from '../utils/currentUser.js';
+import { DEMO_CUSTOMER_ID as DEMO_USER_ID } from './demoAccounts.js';
 
 const turns = process.argv.slice(2);
 if (turns.length === 0) turns.push('Where is ORD1001?');

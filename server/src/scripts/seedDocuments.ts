@@ -10,7 +10,7 @@ import { connectDB, disconnectDB } from '../config/db.js';
 import { documentService, ingestDocument } from '../modules/documents/document.service.js';
 import type { DocumentCategory } from '../modules/documents/document.types.js';
 import { AppError } from '../utils/AppError.js';
-import { DEMO_USER_ID } from '../utils/currentUser.js';
+import { DEMO_CUSTOMER_ID as DEMO_USER_ID } from './demoAccounts.js';
 
 const SEED_DIR = path.resolve('seed/policies');
 

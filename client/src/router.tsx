@@ -1,4 +1,7 @@
 import { createBrowserRouter, Link } from 'react-router';
+import { LoginPage } from './features/auth/LoginPage';
+import { RegisterPage } from './features/auth/RegisterPage';
+import { RequireAuth } from './features/auth/RequireAuth';
 import { ChatLayout } from './features/chat/ChatLayout';
 import { ConversationPage } from './features/chat/ConversationPage';
 import { WelcomeScreen } from './features/chat/WelcomeScreen';
@@ -8,17 +11,32 @@ import { KnowledgeBasePage } from './features/knowledge-base/KnowledgeBasePage';
  * URL → screen map.
  *   /                  → welcome screen (no conversation yet)
  *   /c/:conversationId → an open conversation
- *   /knowledge-base    → upload and manage policy documents (admin-only from Phase 10)
- * Both render inside ChatLayout (sidebar + <Outlet />).
+ *   /knowledge-base    → upload and manage policy documents (admins only)
+ *   /login, /register  → public
+ * Everything inside ChatLayout (sidebar + <Outlet />) requires a login.
+ * These guards only decide what to SHOW; the server enforces the same rules on every call.
  */
 export const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
+  { path: '/register', element: <RegisterPage /> },
   {
     path: '/',
-    element: <ChatLayout />,
+    element: (
+      <RequireAuth>
+        <ChatLayout />
+      </RequireAuth>
+    ),
     children: [
       { index: true, element: <WelcomeScreen /> },
       { path: 'c/:conversationId', element: <ConversationPage /> },
-      { path: 'knowledge-base', element: <KnowledgeBasePage /> },
+      {
+        path: 'knowledge-base',
+        element: (
+          <RequireAuth roles={['admin']}>
+            <KnowledgeBasePage />
+          </RequireAuth>
+        ),
+      },
     ],
   },
   {

@@ -1,6 +1,9 @@
 /**
- * Creates the demo customers and their orders.
+ * Creates the demo accounts (2 customers, 1 support agent, 1 admin) and the orders.
  *   npm run seed:demo -w server
+ *
+ * DEVELOPMENT ONLY. Every account gets the password from SEED_DEMO_PASSWORD (server/.env),
+ * so no password is written in the code. The script refuses to run in production.
  *
  * Dates are RELATIVE to now ("delivered 3 days ago"), so return windows and delivery
  * estimates stay realistic. Re-run it any time to reset the demo orders (for example,
@@ -9,10 +12,26 @@
 import { connectDB, disconnectDB } from '../config/db.js';
 import { OrderModel, type OrderDoc } from '../modules/orders/order.model.js';
 import type { OrderItem, OrderStatus, PaymentMethod } from '../modules/orders/order.types.js';
-import { UserModel } from '../modules/users/user.model.js';
-import { DEMO_USER_ID } from '../utils/currentUser.js';
+import { env } from '../config/env.js';
+import { hashPassword } from '../modules/auth/password.js';
+import { UserModel, type UserRole } from '../modules/users/user.model.js';
+import {
+  DEMO_ADMIN_ID,
+  DEMO_AGENT_ID,
+  DEMO_CUSTOMER_ID as DEMO_USER_ID,
+  OTHER_CUSTOMER_ID as OTHER_USER_ID,
+} from './demoAccounts.js';
 
-const OTHER_USER_ID = '000000000000000000000002';
+if (env.NODE_ENV === 'production') {
+  console.error(
+    'seed:demo creates accounts with a shared demo password: not allowed in production.',
+  );
+  process.exit(1);
+}
+if (!env.SEED_DEMO_PASSWORD) {
+  console.error('Set SEED_DEMO_PASSWORD in server/.env (any password of 8+ characters) first.');
+  process.exit(1);
+}
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const ago = (ms: number) => new Date(Date.now() - ms);
@@ -226,11 +245,19 @@ const orders = [
 
 await connectDB();
 
-for (const user of [
+const accounts: {
+  _id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  phone?: string;
+  createdAt: Date;
+}[] = [
   {
     _id: DEMO_USER_ID,
     name: 'Priya Sharma',
     email: 'priya.sharma@example.com',
+    role: 'customer',
     phone: '+91 98765 43210',
     createdAt: new Date('2024-03-15'),
   },
@@ -238,13 +265,34 @@ for (const user of [
     _id: OTHER_USER_ID,
     name: 'Rahul Verma',
     email: 'rahul.verma@example.com',
+    role: 'customer',
     createdAt: new Date('2025-01-20'),
   },
-]) {
-  // timestamps: false so our fixed "member since" date is kept.
+  {
+    _id: DEMO_AGENT_ID,
+    name: 'Arjun Mehta',
+    email: 'agent@agentdesk.example',
+    role: 'agent',
+    createdAt: new Date('2024-01-10'),
+  },
+  {
+    _id: DEMO_ADMIN_ID,
+    name: 'Store Admin',
+    email: 'admin@agentdesk.example',
+    role: 'admin',
+    createdAt: new Date('2024-01-01'),
+  },
+];
+
+for (const account of accounts) {
+  // Hashed separately: each account gets its own random salt, so equal passwords
+  // still produce different hashes.
+  const passwordHash = await hashPassword(env.SEED_DEMO_PASSWORD);
+  // timestamps: false so our fixed "member since" date is kept. $inc tokenVersion logs
+  // out any existing session of these accounts (their password may have changed).
   await UserModel.updateOne(
-    { _id: user._id },
-    { $set: { ...user, role: 'customer' } },
+    { _id: account._id },
+    { $set: { ...account, passwordHash }, $inc: { tokenVersion: 1 } },
     { upsert: true, timestamps: false },
   );
 }
@@ -256,7 +304,7 @@ for (const o of orders) {
     `✅ ${o.orderNumber} ${o.status.padEnd(16)} ₹${String(o.total).padStart(5)} ${o.paymentMethod.padEnd(10)} ${o.items.map((i) => i.name).join(' + ')}`,
   );
 }
-console.log(
-  `\nDemo customer: Priya Sharma (${orders.filter((o) => o.userId === DEMO_USER_ID).length} orders). ORD2001 belongs to another customer.`,
-);
+console.log('\nDemo accounts (password = SEED_DEMO_PASSWORD from server/.env):');
+for (const a of accounts) console.log(`  ${a.role.padEnd(8)} ${a.email.padEnd(26)} ${a.name}`);
+console.log('ORD1001–ORD1007 belong to Priya; ORD2001 belongs to Rahul.');
 await disconnectDB();

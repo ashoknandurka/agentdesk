@@ -37,6 +37,14 @@ const envSchema = z.object({
     .regex(/^mongodb(\+srv)?:\/\//, 'must start with mongodb:// or mongodb+srv://'),
   MONGODB_DB_NAME: z.string().min(1).default('agentdesk'),
 
+  // ---------- Auth ----------
+  // Signs login tokens. Anyone who knows it can forge a login, so: long, random, secret.
+  // Generate one with: openssl rand -base64 48
+  JWT_SECRET: z.string().min(32, 'must be at least 32 characters (openssl rand -base64 48)'),
+  AUTH_SESSION_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+  // Password for the demo accounts created by `npm run seed:demo` (development only).
+  SEED_DEMO_PASSWORD: z.string().min(8).optional(),
+
   // ---------- LLM ----------
   COMPANY_NAME: z.string().min(1).default('AgentDesk Store'),
   GEMINI_API_KEY: z
