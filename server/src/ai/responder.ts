@@ -1,47 +1,68 @@
-import type { Message } from '../modules/conversations/conversation.types.js';
+import { AIMessage, HumanMessage, SystemMessage, type BaseMessage } from '@langchain/core/messages';
+import { env } from '../config/env.js';
+import { logger } from '../config/logger.js';
+import type { MessageRole } from '../modules/conversations/conversation.types.js';
+import { AppError } from '../utils/AppError.js';
+import { getChatModel } from './llm/chatModel.js';
+import { buildSupportSystemPrompt } from './prompts/supportAssistant.js';
+
+/** The minimum the model needs from each previous message. */
+export interface ChatTurn {
+  role: MessageRole;
+  content: string;
+}
 
 /**
- * Produces the assistant's reply for a conversation.
- *
- * PHASE 3: a MOCK. It matches keywords and waits a little so you can see the typing
- * indicator. In Phase 4 the inside of this function becomes a real LLM call; its
- * signature (history in, text out) stays the same, so chat.service.ts doesn't change.
- *
- * Notice how fragile keyword matching is: "I'd like my money back" contains no keyword
- * below and falls through to the default. That's why Phase 6 uses an LLM to detect intent.
+ * Short-term memory: the model is stateless, so every call re-sends the conversation.
+ * We send only the most recent turns (CHAT_HISTORY_LIMIT) to keep requests small, fast,
+ * and inside free-tier quotas. The history must start with a customer message.
  */
-const MOCK_DELAY_MS = 700;
+export function buildPrompt(history: ChatTurn[]): BaseMessage[] {
+  const recent = history.slice(-env.CHAT_HISTORY_LIMIT);
+  const firstUserIndex = recent.findIndex((turn) => turn.role === 'user');
+  const window = firstUserIndex === -1 ? [] : recent.slice(firstUserIndex);
 
-const cannedReplies: { keywords: string[]; reply: string }[] = [
-  {
-    keywords: ['refund'],
-    reply:
-      'Refunds: soon I will answer this from the official refund policy document (Phase 7: RAG).',
-  },
-  {
-    keywords: ['order', 'where', 'track'],
-    reply:
-      'Order tracking: soon I will look up your order with the getOrderStatus tool (Phase 8). Tip: include your order number, e.g. ORD1001.',
-  },
-  {
-    keywords: ['cancel'],
-    reply:
-      'Cancellations: soon I will check whether your order can be cancelled and ask you to confirm first (Phase 9).',
-  },
-  {
-    keywords: ['human', 'agent', 'person'],
-    reply: 'Human support: soon I will create a ticket and hand you over to a person (Phase 11).',
-  },
-];
+  return [
+    new SystemMessage(buildSupportSystemPrompt(env.COMPANY_NAME)),
+    ...window.map((turn) =>
+      turn.role === 'user' ? new HumanMessage(turn.content) : new AIMessage(turn.content),
+    ),
+  ];
+}
 
-export async function generateReply(history: Message[]): Promise<string> {
-  await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
+/**
+ * Asks the LLM for the assistant's next reply.
+ * `history` ends with the customer's newest message.
+ */
+export async function generateReply(history: ChatTurn[]): Promise<string> {
+  const messages = buildPrompt(history);
+  const startedAt = Date.now();
 
-  const lastUserMessage = history.findLast((m) => m.role === 'user')?.content ?? '';
-  const text = lastUserMessage.toLowerCase();
+  try {
+    const response = await getChatModel().invoke(messages);
+    const text = response.text.trim();
 
-  const match = cannedReplies.find(({ keywords }) => keywords.some((k) => text.includes(k)));
-  if (match) return `🤖 (mock) ${match.reply}`;
+    // Token usage is how providers measure (and bill) work. Logging it helps us spot
+    // expensive requests and stay inside free-tier limits.
+    logger.info(
+      {
+        // The model that actually answered (with fallbacks, not always LLM_MODEL).
+        model: response.response_metadata?.model ?? 'unknown',
+        latencyMs: Date.now() - startedAt,
+        promptMessages: messages.length,
+        usage: response.usage_metadata,
+      },
+      'LLM reply generated',
+    );
 
-  return `🤖 (mock) You said: "${lastUserMessage}". A real AI model will answer in Phase 4.`;
+    if (!text) throw new Error('The model returned an empty reply');
+    return text;
+  } catch (error) {
+    logger.error({ err: error, latencyMs: Date.now() - startedAt }, 'LLM call failed');
+    throw AppError.serviceUnavailable(
+      'AI_UNAVAILABLE',
+      'Our assistant is temporarily unavailable. Please try again in a moment.',
+      error,
+    );
+  }
 }

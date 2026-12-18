@@ -6,6 +6,18 @@ import { z } from 'zod';
  * If a variable is missing or invalid, the server refuses to start with a clear message.
  */
 
+// Fail fast with a clear message on an old Node version (e.g. a terminal opened before
+// `nvm use`), instead of a confusing "loadEnvFile is not a function" error.
+const MIN_NODE_MAJOR = 24;
+const nodeMajor = Number(process.versions.node.split('.')[0]);
+if (nodeMajor < MIN_NODE_MAJOR) {
+  console.error(
+    `Node.js ${MIN_NODE_MAJOR}+ is required, but this terminal is using ${process.version}.\n` +
+      'Run `nvm use` in the project folder (or open a new terminal), then try again.',
+  );
+  process.exit(1);
+}
+
 // Load server/.env if it exists. In production (Render etc.) variables come from the
 // host's dashboard and there is no .env file, so a missing file is not an error.
 try {
@@ -24,6 +36,32 @@ const envSchema = z.object({
     .string()
     .regex(/^mongodb(\+srv)?:\/\//, 'must start with mongodb:// or mongodb+srv://'),
   MONGODB_DB_NAME: z.string().min(1).default('agentdesk'),
+
+  // ---------- LLM ----------
+  COMPANY_NAME: z.string().min(1).default('AgentDesk Store'),
+  GEMINI_API_KEY: z
+    .string()
+    .min(1, 'is required: create a free key at https://aistudio.google.com/apikey'),
+  LLM_MODEL: z.string().min(1).default('gemini-3.1-flash-lite'),
+  // Comma-separated, tried in order when the main model fails (rate limit, overload, timeout).
+  LLM_FALLBACK_MODELS: z
+    .string()
+    .default('gemini-3.5-flash-lite')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((model) => model.trim())
+        .filter(Boolean),
+    ),
+  // Upper bound for one reply (on Gemini this also includes the model's internal "thinking").
+  LLM_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(256).max(8192).default(2048),
+  // How much the model "thinks" before answering: more = smarter but slower and more tokens.
+  // 'minimal' is right for short support replies. (gemini-3.8-flash does not accept 'minimal'.)
+  LLM_REASONING_EFFORT: z.enum(['minimal', 'low', 'medium', 'high']).default('minimal'),
+  // Per model attempt: if exceeded, the next fallback model is tried.
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
+  // How many previous messages we send to the model on each turn (short-term memory).
+  CHAT_HISTORY_LIMIT: z.coerce.number().int().min(2).max(100).default(20),
 });
 
 const parsed = envSchema.safeParse(process.env);

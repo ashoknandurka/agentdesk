@@ -8,8 +8,9 @@ export class AppError extends Error {
     public readonly statusCode: number,
     public readonly code: string,
     message: string,
+    options?: { cause?: unknown },
   ) {
-    super(message);
+    super(message, options);
     this.name = 'AppError';
   }
 
@@ -19,5 +20,9 @@ export class AppError extends Error {
 
   static tooManyRequests(message = 'Too many requests, please slow down') {
     return new AppError(429, 'RATE_LIMITED', message);
+  }
+
+  static serviceUnavailable(code: string, message: string, cause?: unknown) {
+    return new AppError(503, code, message, { cause });
   }
 }
