@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type ComponentType, type FormEvent, type ReactNode } from 'react';
 import { getErrorMessage } from '../../api/errors';
 
 export interface Field {
@@ -17,10 +17,13 @@ interface Props {
   submitLabel: string;
   onSubmit: (values: Record<string, string>) => Promise<void>;
   footer: ReactNode;
+  /** Optional component under the card; its `fill` prop puts values into the form. */
+  Below?: ComponentType<{ fill: (values: Record<string, string>) => void }>;
 }
 
 /** The card shared by the login and sign-up pages. */
-export function AuthForm({ title, subtitle, fields, submitLabel, onSubmit, footer }: Props) {
+export function AuthForm({ title, subtitle, fields, submitLabel, onSubmit, footer, Below }: Props) {
+  const formRef = useRef<HTMLFormElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -39,9 +42,22 @@ export function AuthForm({ title, subtitle, fields, submitLabel, onSubmit, foote
     }
   }
 
+  /** Fills fields by name; submits if the form is then complete (one-click demo login). */
+  function fill(values: Record<string, string>) {
+    const form = formRef.current;
+    if (!form || submitting) return;
+    for (const [name, value] of Object.entries(values)) {
+      const input = form.elements.namedItem(name);
+      if (input instanceof HTMLInputElement) input.value = value;
+    }
+    if (form.checkValidity()) form.requestSubmit();
+    else form.querySelector<HTMLInputElement>('input:invalid')?.focus();
+  }
+
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-slate-50 p-4">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-slate-50 p-4">
       <form
+        ref={formRef}
         onSubmit={handleSubmit}
         className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
       >
@@ -81,6 +97,7 @@ export function AuthForm({ title, subtitle, fields, submitLabel, onSubmit, foote
         </button>
         <p className="text-center text-sm text-slate-500">{footer}</p>
       </form>
+      {Below && <Below fill={fill} />}
     </main>
   );
 }

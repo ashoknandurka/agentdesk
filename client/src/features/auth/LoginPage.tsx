@@ -1,5 +1,6 @@
 import { Link, Navigate, useLocation } from 'react-router';
 import { AuthForm } from './AuthForm';
+import { DemoAccounts } from './DemoAccounts';
 import { useAuth } from './authContext';
 
 export function LoginPage() {
@@ -22,6 +23,7 @@ export function LoginPage() {
       onSubmit={async ({ email = '', password = '' }) => {
         await login({ email, password }); // re-renders: the <Navigate> above takes over
       }}
+      Below={DemoAccounts}
       footer={
         <>
           New here?{' '}
