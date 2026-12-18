@@ -16,7 +16,7 @@ const messageSchema = new Schema<MessageDoc>(
     conversationId: { type: Schema.Types.ObjectId, ref: 'Conversation', required: true },
     role: { type: String, enum: ['user', 'assistant'], required: true },
     content: { type: String, required: true, maxlength: 20_000 },
-    // Only on assistant messages: which model answered, how fast, how many tokens.
+    // Only on assistant messages: which model answered, how fast, tokens, detected intent.
     metadata: {
       type: new Schema<MessageMetadata>(
         {
@@ -24,6 +24,9 @@ const messageSchema = new Schema<MessageDoc>(
           latencyMs: { type: Number, required: true },
           inputTokens: Number,
           outputTokens: Number,
+          llmCalls: Number,
+          intent: String,
+          orderId: String,
         },
         { _id: false },
       ),

@@ -31,6 +31,7 @@ function toMessage(doc: MessageDoc): Message {
     conversationId: doc.conversationId.toString(),
     role: doc.role,
     content: doc.content,
+    ...(doc.metadata?.intent ? { intent: doc.metadata.intent } : {}),
     createdAt: doc.createdAt.toISOString(),
   };
 }

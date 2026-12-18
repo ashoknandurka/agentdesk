@@ -10,6 +10,8 @@ export interface Message {
   conversationId: string;
   role: MessageRole;
   content: string;
+  /** Assistant messages: intent detected by the agent (we display it in development only). */
+  intent?: string;
   createdAt: string;
 }
 

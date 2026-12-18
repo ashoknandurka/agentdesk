@@ -18,6 +18,12 @@ export function MessageBubble({ message }: { message: UiMessage }) {
         <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{message.content}</p>
         <p className={`mt-1 text-[11px] ${isUser ? 'text-indigo-200' : 'text-slate-400'}`}>
           {message.pending ? 'Sending…' : formatTime(message.createdAt)}
+          {/* Debug aid: which branch of the agent answered. Stripped from production builds. */}
+          {import.meta.env.DEV && message.intent && (
+            <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
+              {message.intent}
+            </span>
+          )}
         </p>
       </div>
     </div>

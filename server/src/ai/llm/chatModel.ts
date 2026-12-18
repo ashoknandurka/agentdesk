@@ -1,15 +1,18 @@
 import { ChatGoogle } from '@langchain/google/node';
+import type { Runnable } from '@langchain/core/runnables';
+import type { z } from 'zod';
 import { env } from '../../config/env.js';
 
 /**
  * The ONLY file that knows which LLM provider we use.
  *
- * Everything else asks for "the chat model" and talks to it through LangChain's common
- * interface (`.invoke(messages)`). To switch to another provider (Groq, Claude, OpenAI…),
- * install its LangChain package and change this file and the env variables.
+ * Everything else asks for "the chat model" (free text) or "a structured model"
+ * (typed JSON validated by a Zod schema) and uses LangChain's common `.invoke()`.
+ * To switch to another provider (Groq, Claude, OpenAI…), install its LangChain package
+ * and change this file and the env variables.
  */
 
-function createGeminiModel(model: string) {
+function createGemini(model: string) {
   return new ChatGoogle({
     model,
     apiKey: env.GEMINI_API_KEY,
@@ -18,26 +21,40 @@ function createGeminiModel(model: string) {
     // Retry brief failures (network blips, 429, 5xx) with exponential backoff.
     // Kept small so a struggling model hands over to the fallback quickly.
     maxRetries: 1,
-  }).withConfig({
-    // A time limit PER MODEL: if this model hangs, it is abandoned and the next fallback
-    // gets its own full time budget. (A single timeout around the whole call would
-    // cancel the fallbacks too.)
-    timeout: env.LLM_TIMEOUT_MS,
   });
 }
 
-function buildChatModel() {
-  const primary = createGeminiModel(env.LLM_MODEL);
-  if (env.LLM_FALLBACK_MODELS.length === 0) return primary;
-
-  // If the primary call throws (after its retries), LangChain tries each fallback in order.
-  return primary.withFallbacks(env.LLM_FALLBACK_MODELS.map(createGeminiModel));
+/**
+ * Builds the same runnable for the primary model and every fallback model, then chains
+ * them: if one fails (after its retries) or exceeds its OWN time limit, the next is tried.
+ * (A single timeout around the whole chain would cancel the fallbacks too.)
+ */
+function withFallbacks<I, O>(build: (model: string) => Runnable<I, O>): Runnable<I, O> {
+  const [primary, ...fallbacks] = [env.LLM_MODEL, ...env.LLM_FALLBACK_MODELS].map((model) =>
+    build(model).withConfig({ timeout: env.LLM_TIMEOUT_MS }),
+  );
+  if (!primary) throw new Error('LLM_MODEL is not configured');
+  return fallbacks.length > 0 ? primary.withFallbacks(fallbacks) : primary;
 }
 
 /** Created once and reused: the client holds connections and settings. */
 let chatModel: ReturnType<typeof buildChatModel> | undefined;
+const buildChatModel = () => withFallbacks((model) => createGemini(model));
 
+/** For free-text replies. Returns an AIMessage. */
 export function getChatModel() {
   chatModel ??= buildChatModel();
   return chatModel;
+}
+
+/**
+ * For "structured output": the model must answer with JSON matching `schema`.
+ * Returns `{ raw, parsed }`: `parsed` is the typed, validated object and `raw` is the
+ * original AIMessage (we read token usage from it).
+ * Create it once per schema (e.g. at module level), not on every request.
+ */
+export function createStructuredModel<T extends z.ZodType>(schema: T, name: string) {
+  return withFallbacks((model) =>
+    createGemini(model).withStructuredOutput(schema, { name, includeRaw: true }),
+  );
 }

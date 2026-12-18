@@ -12,15 +12,22 @@ export interface Message {
   conversationId: string;
   role: MessageRole;
   content: string;
+  /** Assistant messages: the intent the agent detected (shown in development builds). */
+  intent?: string;
   createdAt: string; // ISO date string: JSON has no Date type
 }
 
-/** Facts about how an assistant reply was produced (stored, not sent to the UI). */
+/** Facts about how an assistant reply was produced (stored for analysis and debugging). */
 export interface MessageMetadata {
+  /** Model that wrote the reply, or 'none' if a node answered without the LLM. */
   model: string;
   latencyMs: number;
+  /** Totals across every LLM call in the turn (classification + reply). */
   inputTokens?: number;
   outputTokens?: number;
+  llmCalls?: number;
+  intent?: string;
+  orderId?: string;
 }
 
 /** Sent to the frontend. */

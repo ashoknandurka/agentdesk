@@ -1,5 +1,5 @@
 /**
- * Quick manual check that the LLM is reachable with your API key.
+ * Quick manual check of the whole support agent (graph + LLM) from the terminal.
  *   npm run llm:ping -w server
  *   npm run llm:ping -w server -- "Your own question here"
  */
