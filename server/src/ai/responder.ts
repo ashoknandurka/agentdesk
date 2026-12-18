@@ -1,7 +1,7 @@
 import { AIMessage, HumanMessage, SystemMessage, type BaseMessage } from '@langchain/core/messages';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
-import type { MessageRole } from '../modules/conversations/conversation.types.js';
+import type { MessageMetadata, MessageRole } from '../modules/conversations/conversation.types.js';
 import { AppError } from '../utils/AppError.js';
 import { getChatModel } from './llm/chatModel.js';
 import { buildSupportSystemPrompt } from './prompts/supportAssistant.js';
@@ -30,11 +30,16 @@ export function buildPrompt(history: ChatTurn[]): BaseMessage[] {
   ];
 }
 
+export interface GeneratedReply {
+  text: string;
+  metadata: MessageMetadata;
+}
+
 /**
  * Asks the LLM for the assistant's next reply.
  * `history` ends with the customer's newest message.
  */
-export async function generateReply(history: ChatTurn[]): Promise<string> {
+export async function generateReply(history: ChatTurn[]): Promise<GeneratedReply> {
   const messages = buildPrompt(history);
   const startedAt = Date.now();
 
@@ -42,21 +47,19 @@ export async function generateReply(history: ChatTurn[]): Promise<string> {
     const response = await getChatModel().invoke(messages);
     const text = response.text.trim();
 
-    // Token usage is how providers measure (and bill) work. Logging it helps us spot
-    // expensive requests and stay inside free-tier limits.
-    logger.info(
-      {
-        // The model that actually answered (with fallbacks, not always LLM_MODEL).
-        model: response.response_metadata?.model ?? 'unknown',
-        latencyMs: Date.now() - startedAt,
-        promptMessages: messages.length,
-        usage: response.usage_metadata,
-      },
-      'LLM reply generated',
-    );
+    // Token usage is how providers measure (and bill) work. We log it and store it on the
+    // message, so we can spot expensive requests and stay inside free-tier limits.
+    const metadata: MessageMetadata = {
+      // The model that actually answered (with fallbacks, not always LLM_MODEL).
+      model: String(response.response_metadata?.model ?? 'unknown'),
+      latencyMs: Date.now() - startedAt,
+      inputTokens: response.usage_metadata?.input_tokens,
+      outputTokens: response.usage_metadata?.output_tokens,
+    };
+    logger.info({ ...metadata, promptMessages: messages.length }, 'LLM reply generated');
 
     if (!text) throw new Error('The model returned an empty reply');
-    return text;
+    return { text, metadata };
   } catch (error) {
     logger.error({ err: error, latencyMs: Date.now() - startedAt }, 'LLM call failed');
     throw AppError.serviceUnavailable(

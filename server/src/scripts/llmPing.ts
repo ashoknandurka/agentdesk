@@ -12,4 +12,5 @@ console.log(`Model: ${env.LLM_MODEL} (fallbacks: ${env.LLM_FALLBACK_MODELS.join(
 console.log(`You:   ${question}\n`);
 
 const reply = await generateReply([{ role: 'user', content: question }]);
-console.log(`Bot:   ${reply}`);
+console.log(`Bot:   ${reply.text}\n`);
+console.log(reply.metadata);

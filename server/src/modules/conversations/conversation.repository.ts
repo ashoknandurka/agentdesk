@@ -1,0 +1,129 @@
+import mongoose from 'mongoose';
+import { ConversationModel, type ConversationDoc } from './conversation.model.js';
+import type { ConversationRecord, Message, MessageMetadata } from './conversation.types.js';
+import { MessageModel, type MessageDoc } from './message.model.js';
+
+/**
+ * The ONLY file that talks to MongoDB about conversations and messages.
+ * In Phase 3 this was an in-memory Map. Services call the same kind of functions, so
+ * moving to MongoDB did not change any business rules.
+ *
+ * Every read takes the owner's userId and puts it INTO the query, so another user's
+ * conversation is simply "not found".
+ */
+
+// ---------- mapping: MongoDB documents -> plain domain objects ----------
+
+function toConversation(doc: ConversationDoc): ConversationRecord {
+  return {
+    id: doc._id.toString(),
+    userId: doc.userId.toString(),
+    title: doc.title,
+    status: doc.status,
+    createdAt: doc.createdAt.toISOString(),
+    updatedAt: doc.updatedAt.toISOString(),
+  };
+}
+
+function toMessage(doc: MessageDoc): Message {
+  return {
+    id: doc._id.toString(),
+    conversationId: doc.conversationId.toString(),
+    role: doc.role,
+    content: doc.content,
+    createdAt: doc.createdAt.toISOString(),
+  };
+}
+
+// ---------- queries ----------
+
+export const conversationRepository = {
+  async create(userId: string, title: string): Promise<ConversationRecord> {
+    const doc = await ConversationModel.create({ userId, title });
+    return toConversation(doc.toObject());
+  },
+
+  /** Uses the { userId, updatedAt } index: no in-memory sorting needed. */
+  async listByUser(userId: string): Promise<ConversationRecord[]> {
+    const docs = await ConversationModel.find({ userId })
+      .sort({ updatedAt: -1 })
+      .limit(100)
+      .lean<ConversationDoc[]>();
+    return docs.map(toConversation);
+  },
+
+  async findOwned(id: string, userId: string): Promise<ConversationRecord | null> {
+    const doc = await ConversationModel.findOne({ _id: id, userId }).lean<ConversationDoc>();
+    return doc ? toConversation(doc) : null;
+  },
+
+  /**
+   * Deletes the conversation AND its messages in one transaction: either both are
+   * removed or neither is (no orphan messages if something fails halfway).
+   */
+  async deleteOwned(id: string, userId: string): Promise<boolean> {
+    return mongoose.connection.transaction(async (session) => {
+      const { deletedCount } = await ConversationModel.deleteOne({ _id: id, userId }, { session });
+      if (deletedCount === 0) return false;
+      await MessageModel.deleteMany({ conversationId: id }, { session });
+      return true;
+    });
+  },
+
+  /**
+   * The newest `limit` messages, returned oldest-first (reading order).
+   * Used for the chat window and for the LLM's short-term memory.
+   */
+  async listRecentMessages(conversationId: string, limit: number): Promise<Message[]> {
+    const docs = await MessageModel.find({ conversationId })
+      .sort({ createdAt: -1 }) // the index is read backwards: no in-memory sort
+      .limit(limit)
+      .lean<MessageDoc[]>();
+    return docs.reverse().map(toMessage);
+  },
+
+  /**
+   * Saves one complete chat turn in a transaction:
+   * the customer's message, the assistant's reply, and the conversation update
+   * (title on the first message; updatedAt always, which moves it to the top of the list).
+   */
+  async saveTurn(turn: {
+    conversationId: string;
+    userText: string;
+    userCreatedAt: Date;
+    assistantText: string;
+    assistantMetadata: MessageMetadata;
+    newTitle?: string;
+  }): Promise<{ userMessage: Message; assistantMessage: Message }> {
+    return mongoose.connection.transaction(async (session) => {
+      const [userDoc, assistantDoc] = await MessageModel.create(
+        [
+          {
+            conversationId: turn.conversationId,
+            role: 'user',
+            content: turn.userText,
+            createdAt: turn.userCreatedAt,
+          },
+          {
+            conversationId: turn.conversationId,
+            role: 'assistant',
+            content: turn.assistantText,
+            metadata: turn.assistantMetadata,
+            createdAt: new Date(),
+          },
+        ],
+        { session, ordered: true },
+      );
+
+      // timestamps: true makes Mongoose set updatedAt on this update automatically.
+      await ConversationModel.updateOne(
+        { _id: turn.conversationId },
+        turn.newTitle ? { title: turn.newTitle } : {},
+        { session },
+      );
+
+      if (!userDoc || !assistantDoc) throw new Error('Failed to save chat turn');
+      return { userMessage: toMessage(userDoc), assistantMessage: toMessage(assistantDoc) };
+    });
+  },
+};

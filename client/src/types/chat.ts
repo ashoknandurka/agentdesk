@@ -3,6 +3,7 @@
  * They mirror server/src/modules/conversations/conversation.types.ts.
  */
 export type MessageRole = 'user' | 'assistant';
+export type ConversationStatus = 'active' | 'escalated' | 'closed';
 
 export interface Message {
   id: string;
@@ -15,6 +16,7 @@ export interface Message {
 export interface Conversation {
   id: string;
   title: string;
+  status: ConversationStatus;
   createdAt: string;
   updatedAt: string;
 }
